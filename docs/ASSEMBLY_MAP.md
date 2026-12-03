@@ -57,7 +57,7 @@ A live request with the user's real Gonka key has not been made. No balance or p
 - Context budgeting and conversation compaction.
 - Remote MCP transports and OAuth.
 - More complete skill discovery, validation and management.
-- Broader Git workflows with approval gates.
+- Broader Git workflows such as branch management and carefully gated remote operations.
 - Better error recovery, interruption/cancellation and observability.
 - A richer user interface, installer/update flow and product-level acceptance testing.
 - Live Gonka validation after the user confirms the account's free allowance and authorizes the request.
