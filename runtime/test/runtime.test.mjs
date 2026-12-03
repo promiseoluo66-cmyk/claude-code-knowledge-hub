@@ -54,3 +54,59 @@ test("rejects symlinks that escape the workspace", async () => {
 test("unknown tools fail closed", async () => {
   await assert.rejects(() => executeTool("unknown", {}), /Unknown tool/);
 });
+
+test("agent loop executes tools and returns reusable conversation history", async () => {
+  const { runAgent } = await import("../src/agent.mjs");
+  const previousKey = process.env.GONKA_API_KEY;
+  process.env.GONKA_API_KEY = "unit-test-key";
+  const requests = [];
+  const replies = [
+    {
+      content: [{ type: "tool_use", id: "tool-1", name: "list_files", input: { path: "." } }],
+      stop_reason: "tool_use"
+    },
+    {
+      content: [{ type: "text", text: "I inspected the workspace." }],
+      stop_reason: "end_turn"
+    }
+  ];
+  const fetchImpl = async (url, options) => {
+    requests.push({ url, options, body: JSON.parse(options.body) });
+    return new Response(JSON.stringify(replies.shift()), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    const result = await runAgent({ prompt: "Inspect the project", fetchImpl });
+    assert.equal(result.text, "I inspected the workspace.");
+    assert.equal(result.turns, 2);
+    assert.equal(result.messages.length, 3);
+    assert.equal(requests[0].url, "https://api.gonkarouter.io/v1/messages");
+    assert.equal(requests[0].options.headers["x-api-key"], "unit-test-key");
+    assert.equal(requests[1].body.messages.at(-1).content[0].type, "tool_result");
+  } finally {
+    if (previousKey === undefined) delete process.env.GONKA_API_KEY;
+    else process.env.GONKA_API_KEY = previousKey;
+  }
+});
+
+test("agent resumes an existing conversation with the next user turn", async () => {
+  const { runAgent } = await import("../src/agent.mjs");
+  const previousKey = process.env.GONKA_API_KEY;
+  process.env.GONKA_API_KEY = "unit-test-key";
+  let requestBody;
+  try {
+    const result = await runAgent({
+      prompt: "Now explain the result",
+      messages: [{ role: "user", content: "Inspect the project" }, { role: "assistant", content: [{ type: "text", text: "Found files." }] }],
+      fetchImpl: async (_url, options) => {
+        requestBody = JSON.parse(options.body);
+        return new Response(JSON.stringify({ content: [{ type: "text", text: "Here is the explanation." }], stop_reason: "end_turn" }), { status: 200 });
+      }
+    });
+    assert.equal(requestBody.messages.length, 3);
+    assert.equal(requestBody.messages[2].content, "Now explain the result");
+    assert.equal(result.messages.length, 3);
+  } finally {
+    if (previousKey === undefined) delete process.env.GONKA_API_KEY;
+    else process.env.GONKA_API_KEY = previousKey;
+  }
+});
