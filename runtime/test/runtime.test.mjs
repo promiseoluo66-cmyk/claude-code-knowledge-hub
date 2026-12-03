@@ -39,7 +39,7 @@ test("rejects symlinks that escape the workspace", async () => {
   await fs.rm(temp, { recursive: true, force: true });
   await fs.mkdir(temp, { recursive: true });
   try {
-    const outside = path.join(temp, "outside.txt");
+    const outside = path.join(path.dirname(temp), "outside-workspace-test.txt");
     await fs.writeFile(outside, "outside");
     const link = path.join(temp, "escape-link");
     await fs.symlink(outside, link);
@@ -47,6 +47,7 @@ test("rejects symlinks that escape the workspace", async () => {
     await assert.rejects(() => executeTool("read_file", { path: relative }), /outside the selected workspace/);
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
+    await fs.rm(path.join(path.dirname(temp), "outside-workspace-test.txt"), { force: true });
   }
 });
 
