@@ -47,6 +47,18 @@ python -m src.brain --prompt "Reply with exactly: brain online"
 
 Never put a real key in source code, a commit, an issue, a screenshot, or a chat message. See [docs/GONKA_DEEPSEEK.md](docs/GONKA_DEEPSEEK.md).
 
+## Assemble the four complete reference repositories
+
+The repository includes a manual GitHub Actions workflow that fetches all four upstream projects into separate folders, including Git history, branches/tags, submodules, and Git LFS objects where available, then creates one downloadable ZIP artifact.
+
+To run it:
+1. Open the **Actions** tab.
+2. Select **Assemble complete reference bundle**.
+3. Tap **Run workflow**.
+4. Open the completed run and download the artifact named **Claude-Code-Complete-Reference-Bundle**.
+
+The archive is a snapshot of the upstream repositories at the time the workflow runs. It does not combine their source files into one executable application or change their licences. Read each repository's own notices before reusing code.
+
 ## Current scope
 
 This is the knowledge base and provider proof-of-connection stage, not a complete autonomous coding agent. No shell/file-editing tools are enabled yet. Tool execution will be added only after permission checks, sandboxing, audit logs, and verification tests are designed.
