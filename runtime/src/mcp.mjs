@@ -164,7 +164,10 @@ export async function createMcpManager({ workspaceRoot, approve, onNotice = () =
     async close() {
       if (closed) return;
       closed = true;
-      await Promise.allSettled([...connections.values()].map(connection => withTimeout(connection.client.close(), 2000, "MCP client shutdown")));
+      await Promise.allSettled([...connections.values()].map(async connection => {
+        try { await withTimeout(connection.client.close(), 2000, "MCP client shutdown"); } catch {}
+        try { await withTimeout(connection.transport.close(), 2000, "MCP transport shutdown"); } catch {}
+      }));
     }
   };
 }
