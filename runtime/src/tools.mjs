@@ -61,7 +61,11 @@ export const toolDefinitions = [
   { name: "edit_file", description: "Replace one exact text occurrence in an existing workspace file. Requires interactive approval.", input_schema: { type: "object", properties: { path: { type: "string" }, old_text: { type: "string" }, new_text: { type: "string" } }, required: ["path", "old_text", "new_text"] } },
   { name: "run_command", description: "Run one executable with argument array in the workspace. Requires explicit interactive approval; shell interpreters and destructive commands are blocked.", input_schema: { type: "object", properties: { command: { type: "string" }, args: { type: "array", items: { type: "string" } } }, required: ["command", "args"] } },
   { name: "git_status", description: "Read-only Git status for the workspace.", input_schema: { type: "object", properties: {}, required: [] } },
-  { name: "git_diff", description: "Read-only Git diff. Set staged true to inspect staged changes.", input_schema: { type: "object", properties: { staged: { type: "boolean" } }, required: [] } }
+  { name: "git_diff", description: "Read-only Git diff. Set staged true to inspect staged changes.", input_schema: { type: "object", properties: { staged: { type: "boolean" } }, required: [] } },
+  { name: "read_project_memory", description: "Read the persistent project memory file at .agent/MEMORY.md.", input_schema: { type: "object", properties: {}, required: [] } },
+  { name: "update_project_memory", description: "Replace the persistent project memory file. Requires explicit user approval.", input_schema: { type: "object", properties: { content: { type: "string" } }, required: ["content"] } },
+  { name: "list_skills", description: "List project skills stored in .agent/skills/*/SKILL.md.", input_schema: { type: "object", properties: {}, required: [] } },
+  { name: "read_skill", description: "Read a project skill by its directory name from .agent/skills.", input_schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } }
 ];
 
 async function requestApproval(command, approvalCallback) {
@@ -152,6 +156,45 @@ export async function executeTool(name, input, context = {}) {
     if (!approval.approved) return approval;
     const result = await execFileAsync(input.command, input.args, { cwd: ROOT, timeout: 120000, maxBuffer: 2 * 1024 * 1024, windowsHide: true });
     return { stdout: result.stdout, stderr: result.stderr, exitCode: 0 };
+  }
+  if (name === "read_project_memory") {
+    const memoryPath = path.join(ROOT, ".agent", "MEMORY.md");
+    try { return await fs.readFile(await safePath(path.relative(ROOT, memoryPath)), "utf8"); }
+    catch (error) { if (error.code === "ENOENT") return "No project memory has been saved yet."; throw error; }
+  }
+  if (name === "update_project_memory") {
+    const memoryPath = await safePath(".agent/MEMORY.md", { allowMissing: true });
+    const approval = await requestApproval("UPDATE PROJECT MEMORY (.agent/MEMORY.md)", context.approve);
+    if (!approval.approved) return approval;
+    await fs.mkdir(path.dirname(memoryPath), { recursive: true });
+    await atomicWrite(memoryPath, input.content);
+    return { success: true, path: ".agent/MEMORY.md" };
+  }
+  if (name === "list_skills") {
+    const skillsPath = await safePath(".agent/skills", { allowMissing: true });
+    const entries = await fs.readdir(skillsPath, { withFileTypes: true }).catch(error => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    });
+    const skills = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+      const skillFile = path.join(skillsPath, entry.name, "SKILL.md");
+      try {
+        await safePath(path.relative(ROOT, skillFile));
+        skills.push(entry.name);
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    }
+    return skills;
+  }
+  if (name === "read_skill") {
+    if (typeof input.name !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(input.name)) throw new Error("Invalid skill name.");
+    const skillPath = await safePath(".agent/skills/" + input.name + "/SKILL.md");
+    const stat = await fs.stat(skillPath);
+    if (stat.size > 65536) throw new Error("Skill file exceeds the 64 KB limit.");
+    return await fs.readFile(skillPath, "utf8");
   }
   if (name === "git_status" || name === "git_diff") {
     const args = name === "git_status" ? ["status", "--short", "--branch"] : ["diff", ...(input.staged ? ["--cached"] : [])];
