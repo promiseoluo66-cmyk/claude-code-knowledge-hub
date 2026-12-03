@@ -151,7 +151,18 @@ export async function createMcpManager({ workspaceRoot, approve, onNotice = () =
         ? await approve("CALL MCP TOOL " + serverName + "/" + toolName)
         : { approved: false, reason: "Interactive approval is required." };
       if (!approval?.approved) return approval;
-      const result = await withTimeout(connection.client.callTool({ name: toolName, arguments: input || {} }), 8000, "MCP tool call");
+      let result;
+      try {
+        result = await withTimeout(connection.client.callTool({ name: toolName, arguments: input || {} }), 8000, "MCP tool call");
+      } catch (error) {
+        if (/timed out/i.test(error.message)) {
+          connections.delete(serverName);
+          try { await withTimeout(connection.client.close(), 1000, "MCP timeout cleanup"); } catch {}
+          try { await withTimeout(connection.transport.close(), 1000, "MCP timeout transport cleanup"); } catch {}
+          throw new Error("MCP tool call timed out; the unresponsive server connection was closed. Reconnect it before using its tools again.");
+        }
+        throw error;
+      }
       const content = (result.content || []).map(block => {
         if (block.type === "text") return block.text;
         return "[MCP content: " + block.type + "]";
