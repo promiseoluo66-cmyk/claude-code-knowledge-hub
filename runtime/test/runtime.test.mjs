@@ -242,7 +242,7 @@ test("MCP server secrets are resolved from environment and not inherited wholesa
   }
 });
 
-test("connects to a local MCP stdio server and calls its tools with approval", { timeout: 20000 }, async () => {
+test("connects to a local MCP stdio server and calls its tools with approval", { timeout: 12000 }, async () => {
   const { createMcpManager } = await import("../src/mcp.mjs");
   const agentDir = path.join(process.cwd(), ".agent");
   await fs.rm(agentDir, { recursive: true, force: true });
