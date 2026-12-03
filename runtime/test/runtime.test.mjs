@@ -180,3 +180,36 @@ test("approved commands run without a shell through the injected approval callba
   assert.equal(result.stdout, "safe-test");
   assert.equal(result.exitCode, 0);
 });
+
+test("project memory is persistent and updates require approval", async () => {
+  const memoryDir = path.join(process.cwd(), ".agent");
+  await fs.rm(memoryDir, { recursive: true, force: true });
+  try {
+    assert.equal(await executeTool("read_project_memory", {}), "No project memory has been saved yet.");
+    const denied = await executeTool("update_project_memory", { content: "remember this" }, {
+      approve: async () => ({ approved: false, reason: "denied for test" })
+    });
+    assert.equal(denied.approved, false);
+    const approved = await executeTool("update_project_memory", { content: "Project uses Node.js." }, {
+      approve: async () => ({ approved: true })
+    });
+    assert.equal(approved.success, true);
+    assert.equal(await executeTool("read_project_memory", {}), "Project uses Node.js.");
+  } finally {
+    await fs.rm(memoryDir, { recursive: true, force: true });
+  }
+});
+
+test("workspace skills can be listed and read safely", async () => {
+  const skillsDir = path.join(process.cwd(), ".agent", "skills");
+  await fs.rm(path.join(process.cwd(), ".agent"), { recursive: true, force: true });
+  try {
+    await fs.mkdir(path.join(skillsDir, "test-skill"), { recursive: true });
+    await fs.writeFile(path.join(skillsDir, "test-skill", "SKILL.md"), "# Test skill\\nUse careful steps.");
+    assert.deepEqual(await executeTool("list_skills", {}), ["test-skill"]);
+    assert.equal(await executeTool("read_skill", { name: "test-skill" }), "# Test skill\\nUse careful steps.");
+    await assert.rejects(() => executeTool("read_skill", { name: "../outside" }), /Invalid skill name/);
+  } finally {
+    await fs.rm(path.join(process.cwd(), ".agent"), { recursive: true, force: true });
+  }
+});
