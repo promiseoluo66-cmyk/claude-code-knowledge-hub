@@ -302,3 +302,64 @@ test("Git inspection works and commits are denied without approval", async () =>
     await fs.rm(target, { force: true });
   }
 });
+
+
+test("applies a unified patch only after approval and preserves final newline", async () => {
+  await fs.rm(temp, { recursive: true, force: true });
+  await fs.mkdir(temp, { recursive: true });
+  const target = path.join(temp, "patch-target.txt");
+  const relative = path.relative(process.cwd(), target);
+  try {
+    await fs.writeFile(target, "alpha\nbeta\nomega\n");
+    const patch = "@@ -1,3 +1,3 @@\n alpha\n-beta\n+bravo\n omega";
+    const denied = await executeTool("apply_patch", { path: relative, patch }, {
+      approve: async () => ({ approved: false, reason: "denied for test" })
+    });
+    assert.equal(denied.approved, false);
+    assert.equal(await fs.readFile(target, "utf8"), "alpha\nbeta\nomega\n");
+    const approved = await executeTool("apply_patch", { path: relative, patch }, {
+      approve: async operation => {
+        assert.match(operation, /APPLY PATCH TO FILE/);
+        return { approved: true };
+      }
+    });
+    assert.equal(approved.success, true);
+    assert.equal(await fs.readFile(target, "utf8"), "alpha\nbravo\nomega\n");
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
+
+test("rejects malformed unified patches and context mismatches without modifying files", async () => {
+  await fs.rm(temp, { recursive: true, force: true });
+  await fs.mkdir(temp, { recursive: true });
+  const target = path.join(temp, "patch-invalid.txt");
+  const relative = path.relative(process.cwd(), target);
+  try {
+    await fs.writeFile(target, "alpha\nbeta\n");
+    await assert.rejects(() => executeTool("apply_patch", { path: relative, patch: "@@ broken @@\n-beta\n+gamma" }), /Malformed patch/);
+    await assert.rejects(() => executeTool("apply_patch", { path: relative, patch: "@@ -1,1 +1,1 @@\n-wrong\n+gamma" }), /context does not match/);
+    assert.equal(await fs.readFile(target, "utf8"), "alpha\nbeta\n");
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
+
+test("rejects patch path traversal and no-op patches", async () => {
+  await assert.rejects(() => executeTool("apply_patch", {
+    path: "../../outside.txt",
+    patch: "@@ -1,1 +1,1 @@\n-old\n+new"
+  }), /outside the selected workspace/);
+  await fs.rm(temp, { recursive: true, force: true });
+  await fs.mkdir(temp, { recursive: true });
+  const target = path.join(temp, "patch-noop.txt");
+  try {
+    await fs.writeFile(target, "same\n");
+    await assert.rejects(() => executeTool("apply_patch", {
+      path: path.relative(process.cwd(), target),
+      patch: "@@ -1,1 +1,1 @@\n same"
+    }), /Patch makes no changes/);
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
