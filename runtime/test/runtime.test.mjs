@@ -10,6 +10,9 @@ const temp = path.join(process.cwd(), "test", ".runtime-test-workspace");
 test("blocks common destructive commands", () => {
   assert.equal(isDangerousCommand("rm -rf /"), true);
   assert.equal(isDangerousCommand("git push origin main"), true);
+  assert.equal(isDangerousCommand("git -C /workspace/project push origin main"), true);
+  assert.equal(isDangerousCommand("npm publish"), true);
+  assert.equal(isDangerousCommand("wrangler deploy"), true);
   assert.equal(isDangerousCommand("npm test"), false);
 });
 
