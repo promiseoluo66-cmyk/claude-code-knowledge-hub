@@ -83,7 +83,8 @@ try {
         continue;
       }
       if (command === "/context") { showContext(); continue; }
-      if (command === "/compact") {\n        try { await compactSession(); }\n        catch (error) { console.error("Compaction error: " + error.message); }\n        continue;\n      }\n      if (!input.trim()) continue;
+      if (command === "/compact") {
+        try { await compactSession(); }\n        catch (error) { console.error("Compaction error: " + error.message); }\n        continue;\n      }\n      if (!input.trim()) continue;
       try { await handlePrompt(input); }
       catch (error) { console.error("Agent error: " + error.message); }
     }
