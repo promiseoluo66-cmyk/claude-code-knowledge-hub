@@ -37,7 +37,7 @@ pip install -r requirements.txt
 Set these environment variables in your shell or local secret manager:
 
 - `GONKA_API_KEY`: your private key
-- `GONKA_BASE_URL`: default is `https://api.gonkarouter.io/v1`
+- `GONKA_BASE_URL`: default is `https://api.gonkarouter.io/v1` (only for the separate Python OpenAI smoke-test client)
 - `GONKA_MODEL`: set this to the exact DeepSeek model ID returned by your router's model list
 
 Then run:
@@ -63,7 +63,7 @@ The archive is a snapshot of the upstream repositories at the time the workflow 
 
 ## Current scope
 
-The first assembly pass is recorded on branch `assembly/phase-1-integration`. Inspection found that the oboard runtime already has a custom OpenAI-compatible provider adapter, provider picker, tool-call translation, and permissioned tool runtime. The GonkaRouter configuration is provided in `config/gonka-provider.example.json`; it uses `GONKA_API_KEY` from the environment and selects DeepSeek V4 Flash. No new competing agent loop or tool runner is being added.
+The first assembly pass is recorded on branch `assembly/phase-1-integration`. The selected oboard runtime already has a native Anthropic SDK client and supports custom `anthropic-compatible` providers, so GonkaRouter can use its native Messages API directly. The configuration in `config/gonka-provider.example.json` uses the bare base URL `https://api.gonkarouter.io`, reads `GONKA_API_KEY` from the environment, and sets both the primary and small/fast model to `deepseek-ai/DeepSeek-V4-Flash-0731`. This avoids the unnecessary OpenAI-to-Anthropic translation adapter. The existing Python smoke-test client remains a separate OpenAI-compatible diagnostic.
 
 This repository does not yet contain the selected runtime source tree. Before vendoring or redistributing any reference implementation, its reuse rights must be established. The candidate's existing restoration shims and tests also need a clean build and full integration verification.
 
