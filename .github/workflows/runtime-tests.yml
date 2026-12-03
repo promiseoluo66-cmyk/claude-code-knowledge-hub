@@ -40,5 +40,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: runtime-test-output
-          path: runtime-test.log
+          path: |
+            runtime-test.log
+            runtime/package-lock.json
           if-no-files-found: ignore
