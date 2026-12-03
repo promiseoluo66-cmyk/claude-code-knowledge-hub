@@ -73,7 +73,10 @@ const DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4-Flash-0731";
 export async function runAgent({ prompt, messages: priorMessages, onText = () => {}, approve, fetchImpl = fetch, maxTurns = 20 }) {
   const apiKey = process.env.GONKA_API_KEY;
   if (!apiKey) throw new Error("GONKA_API_KEY is not set. Add it to your environment; never put it in source files.");
-  const { toolDefinitions, executeTool } = await import("./tools.mjs");
+  const { toolDefinitions, executeTool, workspaceRoot } = await import("./tools.mjs");
+  const { createMcpManager } = await import("./mcp.mjs");
+  const mcpManager = await createMcpManager({ workspaceRoot: workspaceRoot(), approve, onNotice: notice => onText("\n" + notice + "\n") });
+  const availableTools = [...toolDefinitions, ...mcpManager.toolDefinitions];
   const baseURL = (process.env.ANTHROPIC_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, "");
   const model = process.env.ANTHROPIC_MODEL || DEFAULT_MODEL;
   const messages = priorMessages ? structuredClone(priorMessages) : [];
@@ -81,7 +84,7 @@ export async function runAgent({ prompt, messages: priorMessages, onText = () =>
   if (messages.length === 0) throw new Error("A prompt or prior conversation is required.");
   const transcript = [];
 
-  for (let turn = 0; turn < maxTurns; turn++) {
+  try {\n  for (let turn = 0; turn < maxTurns; turn++) {
     const response = await fetchImpl(`${baseURL}/v1/messages`, {
       method: "POST",
       headers: {
@@ -94,7 +97,7 @@ export async function runAgent({ prompt, messages: priorMessages, onText = () =>
         max_tokens: Number(process.env.AGENT_MAX_TOKENS || 4096),
         system: "You are a careful software engineering agent. At the start of a new task, read project memory and discover applicable workspace skills. Inspect before editing. Explain intended changes briefly. Prefer minimal, testable changes. Never claim a test passed unless you ran it. Use workspace-relative paths. Ask before destructive actions. Only update persistent project memory when the user asks or approves. The runtime independently enforces tool permissions.",
         messages,
-        tools: toolDefinitions,
+        tools: availableTools,
         stream: true
       })
     });
@@ -114,7 +117,7 @@ export async function runAgent({ prompt, messages: priorMessages, onText = () =>
         transcript.push(block.text || "");
       } else if (block.type === "tool_use") {
         let result;
-        try { result = await executeTool(block.name, block.input ?? {}, { approve }); }
+        try {\n          result = block.name.startsWith("mcp__")\n            ? await mcpManager.executeTool(block.name, block.input ?? {})\n            : await executeTool(block.name, block.input ?? {}, { approve });\n        }
         catch (error) { result = { error: error.message }; }
         toolResults.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(result) });
       }
