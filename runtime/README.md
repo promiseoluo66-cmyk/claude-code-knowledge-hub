@@ -36,6 +36,7 @@ The default model is `deepseek-ai/DeepSeek-V4-Flash-0731`; override it with `ANT
 - Read files.
 - Create new files.
 - Edit exact text matches (interactive approval required).
+- Apply single-file unified diff hunks with exact context and line-number checks (interactive approval required).
 - Apply single-file unified diff hunks with exact context checks and interactive approval.
 - Overwrite existing files (interactive approval required).
 - Run individual executables with argument arrays (interactive approval required; shell interpreters are blocked).
@@ -61,4 +62,4 @@ Interactive conversations are saved between launches under `~/.rapid-agent/sessi
 
 ## Current development status
 
-This is an early executable runtime, not the finished product. It now has a multi-turn tool loop, streamed Messages API responses, core workspace tools, read-only Git inspection, persistent local sessions, project memory, workspace skill discovery and permission-gated local MCP stdio integration. The current automated suite has 17 passing tests, including MCP connection/tool-call and Git approval tests. Robust diff/patch editing, context compaction, remote MCP transports and OAuth, richer skill lifecycle management, a richer interface, installer/update support and full product acceptance testing remain open.
+This is an early executable runtime, not the finished product. It now has a multi-turn tool loop, streamed Messages API responses, core workspace tools, read-only Git inspection, persistent local sessions, project memory, workspace skill discovery and permission-gated local MCP stdio integration. The current automated suite has 21 passing tests, including MCP connection/tool-call, Git approval and unified patch editing safety tests. Robust diff/patch editing, context compaction, remote MCP transports and OAuth, richer skill lifecycle management, a richer interface, installer/update support and full product acceptance testing remain open.
