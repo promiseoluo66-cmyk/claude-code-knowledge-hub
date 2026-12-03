@@ -1,51 +1,58 @@
 # Development roadmap
 
-## Stage 0 — Knowledge base and provenance
-- [x] Create a private repository.
-- [x] Register the four reference projects.
-- [x] Compare their stated purpose and limitations.
-- [x] Document architecture concepts and safety boundaries.
-- [ ] Inspect selected source files and record commit-pinned evidence before drawing deeper implementation conclusions.
+Status is tracked against the independent runtime in `runtime/`, not against the completeness of the upstream research repositories.
 
-## Stage 1 — Provider connection
-- [x] Add environment-based provider configuration.
-- [x] Add model-list command.
-- [x] Add one-prompt chat smoke test.
-- [x] Add unit tests and CI.
-- [ ] Owner adds GonkaRouter secrets in GitHub.
-- [ ] Verify exact DeepSeek model ID using the live model list.
-- [ ] Run a low-cost, non-sensitive live prompt and record the result.
+## Stage 0 — Knowledge base and provenance: complete
+- [x] Create the private repository and register all four reference projects.
+- [x] Compare stated purpose, restoration caveats and reuse concerns.
+- [x] Preserve reference trees separately; do not wholesale merge overlapping or uncertain-license code.
+- [x] Document architecture, provenance and the assembly decision.
 
-## Stage 2 — Agent core (not started)
-- [ ] Define strict message and tool-call data models.
-- [ ] Implement bounded orchestration loop with cancellation and token/step budgets.
-- [ ] Add structured tool schema validation.
-- [ ] Add permission decision engine.
-- [ ] Add safe session persistence without secrets.
-- [ ] Add deterministic tests with a mocked provider.
+## Stage 1 — Provider connection: implementation complete; live verification pending
+- [x] Environment-based GonkaRouter configuration and default DeepSeek model.
+- [x] Anthropic-compatible Messages API client and mocked provider tests.
+- [x] Document secure key handling and provide a configuration example.
+- [ ] Confirm the exact model ID with the user's router account.
+- [ ] Run one explicitly approved, non-sensitive live prompt. No live request has been made.
 
-## Stage 3 — Safe tools (not started)
-- [ ] Read-only project file listing and reading in a fixed workspace.
-- [ ] Search tool with path restrictions.
-- [ ] Diff-based file editing with approval.
-- [ ] Sandboxed command runner with a narrow allowlist.
-- [ ] Tool output validation and audit log.
+## Stage 2 — Agent core: implemented
+- [x] Multi-turn orchestration with a bounded turn count.
+- [x] Tool definitions and tool-result feedback loop.
+- [x] Streaming text and tool-use response parsing.
+- [x] Permission-gated operations and persistent local sessions.
+- [x] Project memory and workspace skill discovery.
+- [x] Context estimate, explicit compaction and over-budget guard.
+- [ ] Add more adversarial and malformed-provider-response regression cases.
 
-## Stage 4 — Quality and reliability (not started)
-- [ ] Retry only transient errors with bounded backoff.
-- [ ] Add provider timeout and rate-limit handling.
-- [ ] Add test fixtures for malformed model output and malicious prompt injection.
-- [ ] Add end-to-end tests with a mock provider.
-- [ ] Measure token use and request cost.
+## Stage 3 — Workspace tools and integrations: implemented; hardening continues
+- [x] Workspace file listing, reading, searching, creation and guarded editing.
+- [x] Exact-context unified patch support with path and line checks.
+- [x] Git inspection and approval-gated local commits; no push capability.
+- [x] Individual executable runner; shell interpreters and dangerous commands blocked.
+- [x] Approval-gated local MCP stdio integration, tool calls, timeouts and cleanup.
+- [ ] Expand command allowlisting, audit records and MCP process lifecycle tests.
 
-## Stage 5 — User interface and packaging (not started)
-- [ ] Phone-friendly setup guide.
-- [ ] Simple CLI interface.
-- [ ] Optional web UI only if it materially improves usability.
-- [ ] Export/import of non-secret project settings.
+## Stage 4 — Reliability and security: in progress
+- [x] Bounded retry for transient provider HTTP/network failures.
+- [x] Provider request timeout configuration.
+- [x] Tests for retry success, permanent errors and exhausted retries.
+- [x] CI syntax checks and regression tests.
+- [ ] Add robust end-to-end error-recovery tests, prompt-injection fixtures and timeout edge cases.
+- [ ] Review data handling, dependency risk and session recovery on interrupted writes.
 
-## Non-goals until explicitly approved
+## Stage 5 — Usability and packaging: partial
+- [x] Interactive and one-shot CLI.
+- [x] Phone-readable README, setup commands and session controls.
+- [ ] Verify installation/setup from a clean environment.
+- [ ] Decide whether a phone-friendly hosted interface is needed; do not deploy without approval.
+- [ ] Add safe settings export/import if it remains useful.
+
+## Definition of a usable first release
+The MVP is ready when clean setup succeeds, the mocked and security regression suites pass, the runtime completes a real user-approved task against the configured provider, and the limitations are clearly documented. A hosted UI, unrestricted computer use, automatic external actions, and deployment are not part of this release unless separately approved.
+
+## Non-goals unless explicitly approved
 - Unrestricted computer use.
-- Automatic commits, merges, deployments, publishing, or external messaging.
-- Storing API keys in the repository.
-- Copying restricted code from the reference repositories.
+- Automatic push, merge, deployment, publishing, or external messaging.
+- Storing API keys in source code or logs.
+- Copying restricted code from reference repositories.
+- Paid services or billing activation.
