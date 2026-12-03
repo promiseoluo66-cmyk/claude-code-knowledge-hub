@@ -16,8 +16,16 @@ function assertInside(root, candidate) {
 async function loadConfig(root) {
   const configPath = path.join(root, ".agent", "mcp-servers.json");
   let raw;
-  try { raw = await fs.readFile(configPath, "utf8"); }
-  catch (error) { if (error.code === "ENOENT") return { servers: {} }; throw error; }
+  try {
+    const realConfigPath = await fs.realpath(configPath);
+    if (realConfigPath !== root && !realConfigPath.startsWith(root + path.sep)) {
+      throw new Error("MCP configuration symlink resolves outside the workspace.");
+    }
+    raw = await fs.readFile(realConfigPath, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return { servers: {} };
+    throw error;
+  }
   if (raw.length > 65536) throw new Error("MCP configuration exceeds 64 KB.");
   const config = JSON.parse(raw);
   if (!config || typeof config.servers !== "object" || Array.isArray(config.servers)) {
@@ -29,7 +37,8 @@ async function loadConfig(root) {
 }
 
 function resolveEnvironment(serverEnv = {}) {
-  const env = { ...process.env };
+  const inheritedNames = ["PATH", "HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR", "SystemRoot", "WINDIR", "LANG", "LC_ALL"];
+  const env = Object.fromEntries(inheritedNames.filter(name => process.env[name]).map(name => [name, process.env[name]]));
   for (const [key, rawValue] of Object.entries(serverEnv)) {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || typeof rawValue !== "string") {
       throw new Error("Invalid MCP environment variable mapping.");
