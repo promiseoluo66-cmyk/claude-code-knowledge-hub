@@ -36,7 +36,7 @@ async function loadConfig(root) {
   return config;
 }
 
-function resolveEnvironment(serverEnv = {}) {
+export function resolveEnvironment(serverEnv = {}) {
   const inheritedNames = ["PATH", "HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR", "SystemRoot", "WINDIR", "LANG", "LC_ALL"];
   const env = Object.fromEntries(inheritedNames.filter(name => process.env[name]).map(name => [name, process.env[name]]));
   for (const [key, rawValue] of Object.entries(serverEnv)) {
