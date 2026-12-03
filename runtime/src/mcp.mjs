@@ -74,7 +74,11 @@ export async function createMcpManager({ workspaceRoot, approve, onNotice = () =
       onNotice("Skipped MCP server " + serverName + ": only configured stdio servers are supported.");
       continue;
     }
-    if (serverConfig.env !== undefined && (!serverConfig.env || typeof serverConfig.env !== "object" || Array.isArray(serverConfig.env))) {\n      onNotice("Skipped MCP server " + serverName + ": env must be an object.");\n      continue;\n    }\n    if (serverConfig.args !== undefined && (!Array.isArray(serverConfig.args) || serverConfig.args.length > 100 || serverConfig.args.some(arg => typeof arg !== "string" || arg.length > 4096))) {
+    if (serverConfig.env !== undefined && (!serverConfig.env || typeof serverConfig.env !== "object" || Array.isArray(serverConfig.env))) {
+      onNotice("Skipped MCP server " + serverName + ": env must be an object.");
+      continue;
+    }
+    if (serverConfig.args !== undefined && (!Array.isArray(serverConfig.args) || serverConfig.args.length > 100 || serverConfig.args.some(arg => typeof arg !== "string" || arg.length > 4096))) {
       onNotice("Skipped MCP server " + serverName + ": args must be an array of strings.");
       continue;
     }
@@ -92,7 +96,8 @@ export async function createMcpManager({ workspaceRoot, approve, onNotice = () =
     try {
       const { Client } = await import("@modelcontextprotocol/client");
       const { StdioClientTransport } = await import("@modelcontextprotocol/client/stdio");
-      const cwd = await fs.realpath(assertInside(root, path.resolve(root, serverConfig.cwd || ".")));\n      if (cwd !== root && !cwd.startsWith(root + path.sep)) throw new Error("MCP server working directory resolves outside the workspace.");
+      const cwd = await fs.realpath(assertInside(root, path.resolve(root, serverConfig.cwd || ".")));
+      if (cwd !== root && !cwd.startsWith(root + path.sep)) throw new Error("MCP server working directory resolves outside the workspace.");
       client = new Client({ name: "rapid-agent", version: "0.1.0" });
       transport = new StdioClientTransport({
         command: serverConfig.command,
