@@ -110,3 +110,35 @@ test("agent resumes an existing conversation with the next user turn", async () 
     else process.env.GONKA_API_KEY = previousKey;
   }
 });
+
+test("agent consumes streamed text events and emits deltas", async () => {
+  const { runAgent } = await import("../src/agent.mjs");
+  const previousKey = process.env.GONKA_API_KEY;
+  process.env.GONKA_API_KEY = "unit-test-key";
+  const events = [
+    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Streaming " } },
+    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "works." } },
+    { type: "content_block_stop", index: 0 },
+    { type: "message_delta", delta: { stop_reason: "end_turn" } },
+    { type: "message_stop" }
+  ];
+  const sse = events.map(event => `data: ${JSON.stringify(event)}\\r\\n\\r\\n`).join("");
+  const chunks = [];
+  try {
+    const result = await runAgent({
+      prompt: "Say hello",
+      onText: chunk => chunks.push(chunk),
+      fetchImpl: async (_url, options) => {
+        assert.equal(JSON.parse(options.body).stream, true);
+        return new Response(sse, { status: 200, headers: { "content-type": "text/event-stream" } });
+      }
+    });
+    assert.equal(result.text, "Streaming works.");
+    assert.deepEqual(chunks, ["Streaming ", "works."]);
+    assert.equal(result.stopReason, "end_turn");
+  } finally {
+    if (previousKey === undefined) delete process.env.GONKA_API_KEY;
+    else process.env.GONKA_API_KEY = previousKey;
+  }
+});
