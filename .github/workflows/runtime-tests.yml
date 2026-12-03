@@ -24,7 +24,7 @@ jobs:
           node-version: "22"
       - name: Install runtime dependencies
         working-directory: runtime
-        run: npm install --ignore-scripts
+        run: npm ci --ignore-scripts
       - name: Check JavaScript syntax
         run: |
           node --check runtime/src/agent.mjs
