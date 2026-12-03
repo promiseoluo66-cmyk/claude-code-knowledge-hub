@@ -1,0 +1,84 @@
+# Claude Code Knowledge Hub
+
+A curated, source-attributed learning and engineering workspace for understanding CLI coding agents and building an independent agent runtime with a configurable model brain.
+
+**Primary objective:** learn from the four public research repositories listed below, extract reusable architectural lessons, and build a clean, independently authored agent foundation. This repository is not a copy or redistribution of Claude Code.
+
+## What is included
+
+- Source register and comparison of the four reference repositories.
+- Agent architecture map: CLI, orchestration loop, tools, permissions, context, memory, providers, and verification.
+- GonkaRouter + DeepSeek integration notes and a minimal Python smoke-test client.
+- Security, licensing, and provenance rules.
+- A staged implementation roadmap and contributor instructions.
+
+## Reference repositories
+
+1. [JrCx7scC/claude-code-source](https://github.com/JrCx7scC/claude-code-source)
+2. [T-Lab-CUHKSZ/claude-code](https://github.com/T-Lab-CUHKSZ/claude-code)
+3. [oboard/claude-code-rev](https://github.com/oboard/claude-code-rev)
+4. [sanbuphy/learn-coding-agent](https://github.com/sanbuphy/learn-coding-agent) — the supplied `sanbuphy/claude-code-source-code` URL redirects to this repository.
+
+Read [docs/SOURCE_REGISTER.md](docs/SOURCE_REGISTER.md) before using any reference material. The projects have different completeness, provenance, and licensing claims.
+
+## Quick start: DeepSeek brain smoke test
+
+Requires Python 3.10+.
+
+```bash
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Set these environment variables in your shell or local secret manager:
+
+- `GONKA_API_KEY`: your private key
+- `GONKA_BASE_URL`: default is `https://api.gonkarouter.io/v1`
+- `GONKA_MODEL`: set this to the exact DeepSeek model ID returned by your router's model list
+
+Then run:
+
+```bash
+python -m src.brain --list-models
+python -m src.brain --prompt "Reply with exactly: brain online"
+```
+
+Never put a real key in source code, a commit, an issue, a screenshot, or a chat message. See [docs/GONKA_DEEPSEEK.md](docs/GONKA_DEEPSEEK.md).
+
+## Current scope
+
+This is the knowledge base and provider proof-of-connection stage, not a complete autonomous coding agent. No shell/file-editing tools are enabled yet. Tool execution will be added only after permission checks, sandboxing, audit logs, and verification tests are designed.
+
+## Repository structure
+
+```text
+.
+├── README.md
+├── AGENTS.md
+├── .env.example
+├── .gitignore
+├── requirements.txt
+├── src/
+│   └── brain.py
+├── tests/
+│   └── test_brain.py
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── GONKA_DEEPSEEK.md
+│   ├── ROADMAP.md
+│   ├── SAFETY_AND_LICENSES.md
+│   └── SOURCE_REGISTER.md
+└── .github/workflows/
+    └── tests.yml
+```
+
+## Status
+
+- [x] Create private repository.
+- [x] Register and compare the four reference projects.
+- [x] Add architecture and safety notes.
+- [x] Add a minimal GonkaRouter-compatible model client.
+- [ ] Verify against the user's actual GonkaRouter account and selected DeepSeek model.
+- [ ] Add a permissioned tool runtime after the provider test passes.
