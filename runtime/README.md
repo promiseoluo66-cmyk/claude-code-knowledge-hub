@@ -38,7 +38,8 @@ The default model is `deepseek-ai/DeepSeek-V4-Flash-0731`; override it with `ANT
 - Edit exact text matches (interactive approval required).
 - Overwrite existing files (interactive approval required).
 - Run individual executables with argument arrays (interactive approval required; shell interpreters are blocked).
-- Inspect Git status and diffs (read-only).
+- Inspect Git status, current branch, history and diffs.
+- Create local Git commits from explicitly listed files (approval required; no push).
 - Read and update persistent project memory (updates require approval).
 - Connect approved local MCP stdio servers and expose their tools (each server start and each tool call require approval).
 - Discover and read workspace skills from `.agent/skills/*/SKILL.md`.
@@ -53,7 +54,8 @@ Interactive conversations are saved between launches under `~/.rapid-agent/sessi
 - New files are created without overwriting existing files by default.
 - Edits, overwrites and command execution require explicit interactive approval.
 - Shell interpreters are blocked; commands are executed without a shell.
-- The runtime does not expose Git commit, push, deployment or publishing tools.
+- Local Git commits require approval and only stage explicitly listed files.
+- The runtime does not expose Git push, deployment or publishing tools.
 - Non-interactive command execution is denied.
 
 ## Current development status
