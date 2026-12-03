@@ -1,12 +1,13 @@
 # Independent Coding Agent Runtime
 
-A first executable runtime pass using GonkaRouter's Anthropic-compatible Messages API. This is an independent implementation; it does not vendor the restored Claude Code source tree.
+An executable coding-agent foundation using GonkaRouter's Anthropic-compatible Messages API and DeepSeek. This is an independent implementation; it does not vendor the restored Claude Code source tree.
 
 ## Requirements
 
 - Node.js 22+
 - A GonkaRouter API key stored as `GONKA_API_KEY`
 - A workspace directory
+- Git installed for Git status/diff tools
 
 ## Run
 
@@ -15,18 +16,41 @@ cd runtime
 export GONKA_API_KEY="your-key"
 export AGENT_WORKSPACE="/absolute/path/to/project"
 npm test
-npm start -- "Inspect this project and report its structure"
+npm start
 ```
 
-The API key is never written to disk by this runtime. The model is configured with `ANTHROPIC_MODEL` (default: `deepseek-ai/DeepSeek-V4-Flash-0731`), and the endpoint with `ANTHROPIC_BASE_URL` (default: `https://api.gonkarouter.io`).
+You can also provide a one-shot task:
 
-## Current safety boundaries
+```sh
+npm start -- "Inspect this project and explain how it works"
+```
 
-- Workspace path traversal is rejected.
+The default model is `deepseek-ai/DeepSeek-V4-Flash-0731`; override it with `ANTHROPIC_MODEL`. The default endpoint is `https://api.gonkarouter.io`; override it with `ANTHROPIC_BASE_URL`. The API key is read only from the environment and is never written into the session file.
+
+## Available tools
+
+- List workspace files and folders.
+- Search text across workspace files (dependency/build directories are skipped).
+- Read files.
+- Create new files.
+- Edit exact text matches (interactive approval required).
+- Overwrite existing files (interactive approval required).
+- Run individual executables with argument arrays (interactive approval required; shell interpreters are blocked).
+- Inspect Git status and diffs (read-only).
+
+## Sessions
+
+Interactive conversations are saved between launches under `~/.rapid-agent/sessions`, keyed to the workspace path. Session files are created with owner-only permissions. Enter `/clear` to remove the current conversation. Enter `exit` or `quit` to leave.
+
+## Safety boundaries
+
+- Workspace path traversal and symlinks that resolve outside the workspace are rejected.
 - New files are created without overwriting existing files by default.
-- File overwrites and command execution require an interactive typed approval.
-- Destructive command patterns are blocked.
-- Commands are executed without a shell, preventing shell metacharacter expansion.
+- Edits, overwrites and command execution require explicit interactive approval.
+- Shell interpreters are blocked; commands are executed without a shell.
+- The runtime does not expose Git commit, push, deployment or publishing tools.
 - Non-interactive command execution is denied.
 
-This is the first runtime slice, not a finished product. Streaming, robust edit/patch operations, Git tools, persistent sessions, memory, MCP, skills, UI, and broader permission policies remain to be implemented and tested.
+## Current development status
+
+This is an early executable runtime, not the finished product. It now has a multi-turn tool loop, core workspace tools, read-only Git inspection and persistent local sessions. Streaming output, robust diff/patch editing, context compaction, long-term project memory, MCP, skills, a richer interface, installer/update support and full end-to-end testing remain open.
