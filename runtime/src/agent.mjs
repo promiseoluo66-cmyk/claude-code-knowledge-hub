@@ -1,13 +1,15 @@
 const DEFAULT_BASE_URL = "https://api.gonkarouter.io";
 const DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4-Flash-0731";
 
-export async function runAgent({ prompt, onText = () => {}, fetchImpl = fetch, maxTurns = 20 }) {
+export async function runAgent({ prompt, messages: priorMessages, onText = () => {}, fetchImpl = fetch, maxTurns = 20 }) {
   const apiKey = process.env.GONKA_API_KEY;
   if (!apiKey) throw new Error("GONKA_API_KEY is not set. Add it to your environment; never put it in source files.");
   const { toolDefinitions, executeTool } = await import("./tools.mjs");
   const baseURL = (process.env.ANTHROPIC_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, "");
   const model = process.env.ANTHROPIC_MODEL || DEFAULT_MODEL;
-  const messages = [{ role: "user", content: prompt }];
+  const messages = priorMessages ? structuredClone(priorMessages) : [];
+  if (prompt?.trim()) messages.push({ role: "user", content: prompt });
+  if (messages.length === 0) throw new Error("A prompt or prior conversation is required.");
   const transcript = [];
 
   for (let turn = 0; turn < maxTurns; turn++) {
