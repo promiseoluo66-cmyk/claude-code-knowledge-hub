@@ -47,7 +47,7 @@ A live request with the user's real Gonka key has not been made. No balance or p
 
 - Node.js syntax checks include the agent, MCP, tools, permissions and CLI modules.
 - `npm ci` installs the pinned MCP SDK from the committed lockfile.
-- Runtime CI previously passed 21 tests. New context-estimation, explicit compaction and provider-call budget guard tests are now included; final CI evidence is pending.
+- Runtime CI passes 25 tests, including context estimation, mocked explicit compaction, and a provider-call budget guard. No live Gonka request was made; the compaction provider request was tested with a mocked response.
 - The MCP integration test starts a local stdio server, discovers its tool, approves the tool call and verifies the returned result.
 - Provider and streaming behavior are tested with mocked HTTP responses; this does not replace a live Gonka smoke test.
 - Existing Python provider utility tests also pass.
