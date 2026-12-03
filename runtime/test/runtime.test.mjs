@@ -78,7 +78,7 @@ test("agent loop executes tools and returns reusable conversation history", asyn
     const result = await runAgent({ prompt: "Inspect the project", fetchImpl });
     assert.equal(result.text, "I inspected the workspace.");
     assert.equal(result.turns, 2);
-    assert.equal(result.messages.length, 3);
+    assert.equal(result.messages.length, 4);
     assert.equal(requests[0].url, "https://api.gonkarouter.io/v1/messages");
     assert.equal(requests[0].options.headers["x-api-key"], "unit-test-key");
     assert.equal(requests[1].body.messages.at(-1).content[0].type, "tool_result");
