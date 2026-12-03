@@ -123,7 +123,7 @@ test("agent consumes streamed text events and emits deltas", async () => {
     { type: "message_delta", delta: { stop_reason: "end_turn" } },
     { type: "message_stop" }
   ];
-  const sse = events.map(event => \`data: \${JSON.stringify(event)}\r\n\r\n\`).join("");
+  const sse = events.map(event => "data: " + JSON.stringify(event) + "\r\n\r\n").join("");
   const chunks = [];
   try {
     const result = await runAgent({
