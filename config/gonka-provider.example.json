@@ -2,11 +2,12 @@
   "provider": "gonka",
   "providers": {
     "gonka": {
-      "type": "openai-compatible",
+      "type": "anthropic-compatible",
       "name": "GonkaRouter - DeepSeek",
-      "baseURL": "https://api.gonkarouter.io/v1",
+      "baseURL": "https://api.gonkarouter.io",
       "authTokenEnv": "GONKA_API_KEY",
       "defaultModel": "deepseek-ai/DeepSeek-V4-Flash-0731",
+      "smallFastModel": "deepseek-ai/DeepSeek-V4-Flash-0731",
       "models": [
         "deepseek-ai/DeepSeek-V4-Flash-0731"
       ]
