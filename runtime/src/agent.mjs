@@ -49,7 +49,7 @@ export async function runAgent({ prompt, messages: priorMessages, onText = () =>
         toolResults.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(result) });
       }
     }
-    if (toolResults.length === 0) return { text: transcript.join("\n"), turns: turn + 1, stopReason: payload.stop_reason };
+    if (toolResults.length === 0) {\n      if (payload.stop_reason === "max_tokens") throw new Error("The model response reached the token limit before finishing. Reduce the task size and try again.");\n      return { text: transcript.join("\\n"), turns: turn + 1, stopReason: payload.stop_reason, messages };\n    }
     messages.push({ role: "user", content: toolResults });
   }
   throw new Error(`Agent reached the safety limit of ${maxTurns} model turns.`);
