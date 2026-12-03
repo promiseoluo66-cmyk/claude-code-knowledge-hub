@@ -1,3 +1,73 @@
+async function readMessagesResponse(response, onText) {
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.includes("text/event-stream")) {
+    const payload = await response.json().catch(() => ({}));
+    if (Array.isArray(payload.content)) {
+      for (const block of payload.content) if (block.type === "text") onText(block.text);
+    }
+    return payload;
+  }
+  if (!response.body) throw new Error("Streaming response did not include a readable body.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let eventData = [];
+  const blocks = new Map();
+  let stopReason = null;
+  let providerError = null;
+
+  function handleEvent(raw) {
+    if (!raw.trim()) return;
+    const dataLines = raw.split(/\\r?\\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart());
+    if (!dataLines.length) return;
+    const data = dataLines.join("\\n");
+    if (data === "[DONE]") return;
+    let event;
+    try { event = JSON.parse(data); } catch { return; }
+    if (event.type === "error") {
+      providerError = event.error?.message || "Gonka streaming request failed.";
+      return;
+    }
+    if (event.type === "content_block_start") {
+      const block = { ...(event.content_block || {}) };
+      if (block.type === "tool_use") block.input = {};
+      blocks.set(event.index, { block, partialJson: "" });
+    } else if (event.type === "content_block_delta") {
+      const entry = blocks.get(event.index);
+      if (!entry) return;
+      if (event.delta?.type === "text_delta") {
+        entry.block.text = (entry.block.text || "") + event.delta.text;
+        onText(event.delta.text);
+      } else if (event.delta?.type === "input_json_delta") {
+        entry.partialJson += event.delta.partial_json || "";
+      }
+    } else if (event.type === "content_block_stop") {
+      const entry = blocks.get(event.index);
+      if (entry?.block.type === "tool_use" && entry.partialJson) {
+        try { entry.block.input = JSON.parse(entry.partialJson); }
+        catch { providerError = "Gonka returned malformed streamed tool input."; }
+      }
+    } else if (event.type === "message_delta") {
+      stopReason = event.delta?.stop_reason || stopReason;
+    }
+  }
+
+  while (true) {
+    const { value, done } = await reader.read();
+    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+    let boundary;
+    while ((boundary = buffer.indexOf("\\n\\n")) >= 0) {
+      const raw = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      handleEvent(raw);
+    }
+    if (done) break;
+  }
+  if (buffer.trim()) handleEvent(buffer);
+  if (providerError) throw new Error(providerError);
+  return { content: [...blocks.values()].map(entry => entry.block), stop_reason: stopReason };
+}
+
 const DEFAULT_BASE_URL = "https://api.gonkarouter.io";
 const DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4-Flash-0731";
 
@@ -29,19 +99,19 @@ export async function runAgent({ prompt, messages: priorMessages, onText = () =>
       })
     });
 
-    const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const message = payload?.error?.message || `Gonka API request failed with HTTP ${response.status}`;
+      const errorPayload = await response.json().catch(() => ({}));
+      const message = errorPayload?.error?.message || `Gonka API request failed with HTTP ${response.status}`;
       throw new Error(message);
     }
+    const payload = await readMessagesResponse(response, onText);
     if (!Array.isArray(payload.content)) throw new Error("Gonka returned an unexpected Messages API response.");
 
     messages.push({ role: "assistant", content: payload.content });
     const toolResults = [];
     for (const block of payload.content) {
       if (block.type === "text") {
-        onText(block.text);
-        transcript.push(block.text);
+        transcript.push(block.text || "");
       } else if (block.type === "tool_use") {
         let result;
         try { result = await executeTool(block.name, block.input ?? {}); }
