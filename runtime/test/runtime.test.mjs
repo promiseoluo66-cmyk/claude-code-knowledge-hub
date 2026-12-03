@@ -363,3 +363,27 @@ test("rejects patch path traversal and no-op patches", async () => {
     await fs.rm(temp, { recursive: true, force: true });
   }
 });
+
+
+test("supports deleting all file content and rejects inconsistent output line numbers", async () => {
+  await fs.rm(temp, { recursive: true, force: true });
+  await fs.mkdir(temp, { recursive: true });
+  const target = path.join(temp, "patch-delete-all.txt");
+  const relative = path.relative(process.cwd(), target);
+  try {
+    await fs.writeFile(target, "only line\n");
+    await assert.rejects(() => executeTool("apply_patch", {
+      path: relative,
+      patch: "@@ -1,1 +1,1 @@\n-only line\n+replacement"
+    }, { approve: async () => ({ approved: true }) }), /inconsistent new-file line numbers/);
+    assert.equal(await fs.readFile(target, "utf8"), "only line\n");
+    const deleted = await executeTool("apply_patch", {
+      path: relative,
+      patch: "@@ -1,1 +0,0 @@\n-only line"
+    }, { approve: async () => ({ approved: true }) });
+    assert.equal(deleted.success, true);
+    assert.equal(await fs.readFile(target, "utf8"), "");
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
