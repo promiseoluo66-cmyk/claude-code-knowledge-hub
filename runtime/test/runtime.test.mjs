@@ -280,3 +280,25 @@ test("connects to a local MCP stdio server and calls its tools with approval", {
     await fs.rm(agentDir, { recursive: true, force: true });
   }
 });
+
+test("Git inspection works and commits are denied without approval", async () => {
+  const relative = "test/.git-approval-test.txt";
+  const target = path.join(process.cwd(), relative);
+  await fs.writeFile(target, "not committed");
+  try {
+    const branchName = await executeTool("git_branch", {});
+    assert.ok(branchName.length > 0);
+    const history = await executeTool("git_log", { limit: 1 });
+    assert.ok(history.length > 0);
+    const before = await executeTool("git_status", {});
+    assert.match(before, /\.git-approval-test\.txt/);
+    const denied = await executeTool("git_commit", { message: "test must not commit", paths: [relative] }, {
+      approve: async () => ({ approved: false, reason: "denied for test" })
+    });
+    assert.equal(denied.approved, false);
+    const staged = await executeTool("git_diff", { staged: true });
+    assert.equal(staged.includes(".git-approval-test.txt"), false);
+  } finally {
+    await fs.rm(target, { force: true });
+  }
+});
