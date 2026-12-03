@@ -55,7 +55,7 @@ async function readMessagesResponse(response, onText) {
     const { value, done } = await reader.read();
     buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
     let boundary;
-    while ((boundary = /\\r?\\n\\r?\\n/.exec(buffer))) {
+    while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
       const raw = buffer.slice(0, boundary.index);
       buffer = buffer.slice(boundary.index + boundary[0].length);
       handleEvent(raw);
