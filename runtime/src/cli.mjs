@@ -87,7 +87,8 @@ try {
         try { await compactSession(); }
         catch (error) { console.error("Compaction error: " + error.message); }
         continue;
-      }\n      if (!input.trim()) continue;
+      }
+      if (!input.trim()) continue;
       try { await handlePrompt(input); }
       catch (error) { console.error("Agent error: " + error.message); }
     }
