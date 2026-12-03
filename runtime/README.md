@@ -25,7 +25,7 @@ You can also provide a one-shot task:
 npm start -- "Inspect this project and explain how it works"
 ```
 
-The default model is `deepseek-ai/DeepSeek-V4-Flash-0731`; override it with `ANTHROPIC_MODEL`. The default endpoint is `https://api.gonkarouter.io`; override it with `ANTHROPIC_BASE_URL`. The API key is read only from the environment and is never written into the session file.
+The default model is `deepseek-ai/DeepSeek-V4-Flash-0731`; override it with `ANTHROPIC_MODEL`. The default endpoint is `https://api.gonkarouter.io`; override it with `ANTHROPIC_BASE_URL`. The API key is read only from the environment and is never written into the session file. MCP server configuration is documented in [MCP integration](../docs/MCP_INTEGRATION.md).
 
 ## Available tools
 
@@ -38,6 +38,7 @@ The default model is `deepseek-ai/DeepSeek-V4-Flash-0731`; override it with `ANT
 - Run individual executables with argument arrays (interactive approval required; shell interpreters are blocked).
 - Inspect Git status and diffs (read-only).
 - Read and update persistent project memory (updates require approval).
+- Connect approved local MCP stdio servers and expose their tools (each server start and each tool call require approval).
 - Discover and read workspace skills from `.agent/skills/*/SKILL.md`.
 
 ## Sessions
@@ -55,4 +56,4 @@ Interactive conversations are saved between launches under `~/.rapid-agent/sessi
 
 ## Current development status
 
-This is an early executable runtime, not the finished product. It now has a multi-turn tool loop, streamed Messages API responses, core workspace tools, read-only Git inspection, persistent local sessions, project memory and workspace skill discovery. The automated test workflow also stores its output artifact for diagnosis. Robust diff/patch editing, context compaction, context compaction, MCP server connections, richer skill lifecycle management, a richer interface, installer/update support and full end-to-end testing remain open.
+This is an early executable runtime, not the finished product. It now has a multi-turn tool loop, streamed Messages API responses, core workspace tools, read-only Git inspection, persistent local sessions, project memory and workspace skill discovery. The automated test workflow also stores its output artifact for diagnosis. Robust diff/patch editing, context compaction, context compaction, remote MCP transports and OAuth, richer skill lifecycle management, a richer interface, installer/update support and full end-to-end testing remain open.
