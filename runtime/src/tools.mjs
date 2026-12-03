@@ -68,7 +68,7 @@ function applyUnifiedHunks(original, patch) {
   for (let i = 0; i < lines.length;) {
     const m = pattern.exec(lines[i]);
     if (!m) throw new Error("Malformed patch: expected a unified hunk header.");
-    const oldStart = Number(m[1]), oldCount = m[2] === undefined ? 1 : Number(m[2]), newCount = m[4] === undefined ? 1 : Number(m[4]);
+    const oldStart = Number(m[1]), oldCount = m[2] === undefined ? 1 : Number(m[2]), newStart = Number(m[3]), newCount = m[4] === undefined ? 1 : Number(m[4]);
     i++;
     const ops = [];
     let oldSeen = 0, newSeen = 0;
@@ -80,7 +80,7 @@ function applyUnifiedHunks(original, patch) {
       else throw new Error("Malformed patch: hunk lines must begin with space, +, or -.");
     }
     if (oldSeen !== oldCount || newSeen !== newCount) throw new Error("Malformed patch: hunk line counts do not match its header.");
-    hunks.push({ oldStart, oldCount, ops });
+    hunks.push({ oldStart, oldCount, newStart, newCount, ops });
   }
   if (!hunks.length) throw new Error("Patch contains no hunks.");
   let cursor = 0, previousEnd = 0;
@@ -89,6 +89,8 @@ function applyUnifiedHunks(original, patch) {
     const start = hunk.oldCount === 0 ? hunk.oldStart : hunk.oldStart - 1;
     if (start < cursor || start > source.length || start < previousEnd) throw new Error("Patch hunks overlap or point outside the current file.");
     output.push(...source.slice(cursor, start));
+    const expectedNewStart = hunk.newCount === 0 ? output.length : output.length + 1;
+    if (hunk.newStart !== expectedNewStart) throw new Error("Patch hunks have inconsistent new-file line numbers.");
     cursor = start;
     for (const op of hunk.ops) {
       if (op.type === "add") output.push(op.text);
@@ -101,7 +103,7 @@ function applyUnifiedHunks(original, patch) {
     previousEnd = cursor;
   }
   output.push(...source.slice(cursor));
-  const result = output.join(newline) + (finalNewline ? newline : "");
+  const result = output.length === 0 ? "" : output.join(newline) + (finalNewline ? newline : "");
   if (result === original) throw new Error("Patch makes no changes.");
   return result;
 }
