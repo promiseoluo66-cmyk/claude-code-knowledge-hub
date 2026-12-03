@@ -10,6 +10,8 @@ A curated, source-attributed learning and engineering workspace for understandin
 - Agent architecture map: CLI, orchestration loop, tools, permissions, context, memory, providers, and verification.
 - GonkaRouter + DeepSeek integration notes and a minimal Python smoke-test client.
 - Security, licensing, and provenance rules.
+- A verified assembly map selecting one runtime candidate and documenting which overlapping systems to retain.
+- A ready-to-use GonkaRouter DeepSeek provider configuration template.
 - A staged implementation roadmap and contributor instructions.
 
 ## Reference repositories
@@ -19,7 +21,7 @@ A curated, source-attributed learning and engineering workspace for understandin
 3. [oboard/claude-code-rev](https://github.com/oboard/claude-code-rev)
 4. [sanbuphy/learn-coding-agent](https://github.com/sanbuphy/learn-coding-agent) — the supplied `sanbuphy/claude-code-source-code` URL redirects to this repository.
 
-Read [docs/SOURCE_REGISTER.md](docs/SOURCE_REGISTER.md) before using any reference material. The projects have different completeness, provenance, and licensing claims.
+Read [docs/SOURCE_REGISTER.md](docs/SOURCE_REGISTER.md) and [docs/ASSEMBLY_MAP.md](docs/ASSEMBLY_MAP.md) before using any reference material. The assembly map records the runtime selection, duplicate-code findings, existing integration points, and acceptance gates. The projects have different completeness, provenance, and licensing claims.
 
 ## Quick start: DeepSeek brain smoke test
 
@@ -61,7 +63,9 @@ The archive is a snapshot of the upstream repositories at the time the workflow 
 
 ## Current scope
 
-This is the knowledge base and provider proof-of-connection stage, not a complete autonomous coding agent. No shell/file-editing tools are enabled yet. Tool execution will be added only after permission checks, sandboxing, audit logs, and verification tests are designed.
+The first assembly pass is recorded on branch `assembly/phase-1-integration`. Inspection found that the oboard runtime already has a custom OpenAI-compatible provider adapter, provider picker, tool-call translation, and permissioned tool runtime. The GonkaRouter configuration is provided in `config/gonka-provider.example.json`; it uses `GONKA_API_KEY` from the environment and selects DeepSeek V4 Flash. No new competing agent loop or tool runner is being added.
+
+This repository does not yet contain the selected runtime source tree. Before vendoring or redistributing any reference implementation, its reuse rights must be established. The candidate's existing restoration shims and tests also need a clean build and full integration verification.
 
 ## Repository structure
 
