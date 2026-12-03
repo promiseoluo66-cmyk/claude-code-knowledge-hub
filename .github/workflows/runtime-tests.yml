@@ -30,4 +30,12 @@ jobs:
           node --check runtime/src/cli.mjs
       - name: Run runtime unit tests
         working-directory: runtime
-        run: npm test
+        run: npm test 2>&1 | tee ../runtime-test.log; test ${PIPESTATUS[0]} -eq 0
+
+      - name: Upload test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-test-output
+          path: runtime-test.log
+          if-no-files-found: ignore
