@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
-import { approveCommand } from "./permissions.mjs";
+import { approveCommand, isDangerousCommand } from "./permissions.mjs";
 
 const execFileAsync = promisify(execFile);
 const ROOT = path.resolve(process.env.AGENT_WORKSPACE ?? process.cwd());
@@ -64,7 +64,7 @@ export const toolDefinitions = [
   { name: "git_diff", description: "Read-only Git diff. Set staged true to inspect staged changes.", input_schema: { type: "object", properties: { staged: { type: "boolean" } }, required: [] } }
 ];
 
-export async function executeTool(name, input) {
+async function requestApproval(command, approvalCallback) {\n  if (isDangerousCommand(command)) return { approved: false, reason: "Blocked by the safety policy." };\n  if (typeof approvalCallback === "function") return approvalCallback(command);\n  return approveCommand(command);\n}\n\nexport async function executeTool(name, input, context = {}) {
   if (name === "list_files") {
     const target = await safePath(input.path || ".");
     const entries = await fs.readdir(target, { withFileTypes: true });
@@ -115,7 +115,7 @@ export async function executeTool(name, input) {
       });
       try { await handle.writeFile(input.content, "utf8"); } finally { await handle.close(); }
     } else {
-      const approval = await approveCommand(`OVERWRITE FILE ${path.relative(ROOT, target)}`);
+      const approval = await requestApproval(`OVERWRITE FILE ${path.relative(ROOT, target)}`, context.approve);
       if (!approval.approved) return approval;
       await atomicWrite(target, input.content);
     }
@@ -128,7 +128,7 @@ export async function executeTool(name, input) {
     const first = original.indexOf(input.old_text);
     if (first < 0) throw new Error("The exact text to replace was not found; reread the file before editing.");
     if (original.indexOf(input.old_text, first + input.old_text.length) >= 0) throw new Error("The exact text occurs more than once; provide a more specific match.");
-    const approval = await approveCommand(`EDIT FILE ${path.relative(ROOT, target)}`);
+    const approval = await requestApproval(`EDIT FILE ${path.relative(ROOT, target)}`, context.approve);
     if (!approval.approved) return approval;
     await atomicWrite(target, original.slice(0, first) + input.new_text + original.slice(first + input.old_text.length));
     return { success: true, path: path.relative(ROOT, target) };
@@ -142,7 +142,7 @@ export async function executeTool(name, input) {
       throw new Error("Shell interpreters are disabled. Run a specific executable with explicit arguments.");
     }
     const commandLine = [input.command, ...input.args].join(" ");
-    const approval = await approveCommand(commandLine);
+    const approval = await requestApproval(commandLine, context.approve);
     if (!approval.approved) return approval;
     const result = await execFileAsync(input.command, input.args, { cwd: ROOT, timeout: 120000, maxBuffer: 2 * 1024 * 1024, windowsHide: true });
     return { stdout: result.stdout, stderr: result.stderr, exitCode: 0 };
