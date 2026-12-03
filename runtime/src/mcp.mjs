@@ -49,8 +49,10 @@ export function resolveEnvironment(serverEnv = {}) {
       if (!value) throw new Error("Required environment variable " + match[1] + " is not set.");
       env[key] = value;
     } else {
+      if (/TOKEN|KEY|SECRET|PASSWORD/i.test(key)) throw new Error("Sensitive MCP environment values must reference an environment variable.");
       if (rawValue.length > 4096 || /[\r\n]/.test(rawValue)) throw new Error("Invalid MCP environment value.");
       env[key] = rawValue;
+    }
     }
   }
   return env;
