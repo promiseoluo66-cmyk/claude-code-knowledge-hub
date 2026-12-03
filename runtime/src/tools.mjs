@@ -18,11 +18,24 @@ async function safePath(input, { allowMissing = false } = {}) {
     real = await fs.realpath(candidate);
   } catch (error) {
     if (!allowMissing || error.code !== "ENOENT") throw error;
-    const parent = await fs.realpath(path.dirname(candidate));
-    if (parent !== ROOT && !parent.startsWith(ROOT + path.sep)) {
-      throw new Error("Path resolves outside the selected workspace.");
+    let ancestor = path.dirname(candidate);
+    const missing = [path.basename(candidate)];
+    while (true) {
+      try {
+        const resolvedAncestor = await fs.realpath(ancestor);
+        if (resolvedAncestor !== ROOT && !resolvedAncestor.startsWith(ROOT + path.sep)) {
+          throw new Error("Path resolves outside the selected workspace.");
+        }
+        real = path.join(resolvedAncestor, ...missing.reverse());
+        break;
+      } catch (ancestorError) {
+        if (ancestorError.code !== "ENOENT") throw ancestorError;
+        const parent = path.dirname(ancestor);
+        if (parent === ancestor) throw new Error("No existing workspace parent was found.");
+        missing.push(path.basename(ancestor));
+        ancestor = parent;
+      }
     }
-    real = path.join(parent, path.basename(candidate));
   }
   if (real !== ROOT && !real.startsWith(ROOT + path.sep)) {
     throw new Error("Path resolves outside the selected workspace.");
