@@ -21,6 +21,17 @@ try {
   if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
 }
 
+const prompt = process.argv.slice(2).join(" ").trim();
+const rl = process.stdin.isTTY ? readline.createInterface({ input: stdin, output: stdout }) : null;
+
+async function approveOperation(operation) {
+  if (!rl) return { approved: false, reason: "Interactive approval is required; operation was not run." };
+  const answer = await rl.question("\nAllow this operation?\n\n  " + operation + "\n\nType YES to approve: ");
+  return answer === "YES"
+    ? { approved: true }
+    : { approved: false, reason: "User denied the operation." };
+}
+
 async function saveSession(nextMessages) {
   const temporary = sessionPath + "." + process.pid + ".tmp";
   await fs.writeFile(temporary, JSON.stringify({ workspace: root, updatedAt: new Date().toISOString(), messages: nextMessages }, null, 2), { mode: 0o600 });
@@ -28,21 +39,23 @@ async function saveSession(nextMessages) {
   messages = nextMessages;
 }
 
-async function handlePrompt(prompt) {
-  const result = await runAgent({ prompt, messages, onText: text => stdout.write(text) });
+async function handlePrompt(userPrompt) {
+  const result = await runAgent({
+    prompt: userPrompt,
+    messages,
+    approve: approveOperation,
+    onText: text => stdout.write(text)
+  });
   await saveSession(result.messages);
   console.log("\nCompleted in " + result.turns + " model turn(s).");
 }
 
-const prompt = process.argv.slice(2).join(" ").trim();
 console.log("Coding Agent · GonkaRouter / DeepSeek\nWorkspace: " + root + "\nSession: " + sessionId);
 console.log(messages.length ? "Restored previous conversation." : "New conversation.");
-if (prompt) {
-  try { await handlePrompt(prompt); }
-  catch (error) { console.error("\nAgent error: " + error.message); process.exitCode = 1; }
-} else {
-  const rl = readline.createInterface({ input: stdin, output: stdout });
-  try {
+try {
+  if (prompt) {
+    await handlePrompt(prompt);
+  } else if (rl) {
     while (true) {
       const input = await rl.question("\nYou> ");
       const command = input.trim().toLowerCase();
@@ -57,5 +70,13 @@ if (prompt) {
       try { await handlePrompt(input); }
       catch (error) { console.error("Agent error: " + error.message); }
     }
-  } finally { rl.close(); }
+  } else {
+    console.error("Provide a task argument or run the agent in an interactive terminal.");
+    process.exitCode = 1;
+  }
+} catch (error) {
+  console.error("\nAgent error: " + error.message);
+  process.exitCode = 1;
+} finally {
+  rl?.close();
 }
