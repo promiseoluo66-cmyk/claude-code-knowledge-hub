@@ -134,7 +134,7 @@ export async function createMcpManager({ workspaceRoot, approve, onNotice = () =
       onNotice("Connected MCP server " + serverName + " (" + (response.tools || []).length + " advertised tool(s)).");
     } catch (error) {
       try { if (client) await withTimeout(client.close(), 3000, "MCP client cleanup"); } catch {}
-      try { await transport?.close(); } catch {}
+      try { if (transport) await withTimeout(transport.close(), 3000, "MCP transport cleanup"); } catch {}
       onNotice("MCP server " + serverName + " failed to connect: " + error.message);
     }
   }
