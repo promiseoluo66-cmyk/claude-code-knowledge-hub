@@ -28,6 +28,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check runtime/src/agent.mjs
+          node --check runtime/src/mcp.mjs
           node --check runtime/src/tools.mjs
           node --check runtime/src/permissions.mjs
           node --check runtime/src/cli.mjs
