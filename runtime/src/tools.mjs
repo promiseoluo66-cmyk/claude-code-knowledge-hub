@@ -53,12 +53,66 @@ async function atomicWrite(target, content) {
   }
 }
 
+
+function applyUnifiedHunks(original, patch) {
+  if (typeof patch !== "string" || !patch.trim() || patch.length > 512 * 1024) throw new Error("Patch must be non-empty text no larger than 512 KB.");
+  const newline = original.includes("\r\n") ? "\r\n" : "\n";
+  const finalNewline = original.endsWith("\n");
+  const source = original.replace(/\r\n/g, "\n").split("\n");
+  if (finalNewline) source.pop();
+  const lines = patch.replace(/\r\n/g, "\n").split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  if (lines.some(line => line.startsWith("--- ") || line.startsWith("+++ "))) throw new Error("Only single-file hunk patches are supported; omit file headers.");
+  const pattern = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: .*)?$/;
+  const hunks = [];
+  for (let i = 0; i < lines.length;) {
+    const m = pattern.exec(lines[i]);
+    if (!m) throw new Error("Malformed patch: expected a unified hunk header.");
+    const oldStart = Number(m[1]), oldCount = m[2] === undefined ? 1 : Number(m[2]), newCount = m[4] === undefined ? 1 : Number(m[4]);
+    i++;
+    const ops = [];
+    let oldSeen = 0, newSeen = 0;
+    while (i < lines.length && !lines[i].startsWith("@@ ")) {
+      const line = lines[i++], prefix = line[0];
+      if (prefix === " ") { ops.push({ type: "context", text: line.slice(1) }); oldSeen++; newSeen++; }
+      else if (prefix === "-") { ops.push({ type: "remove", text: line.slice(1) }); oldSeen++; }
+      else if (prefix === "+") { ops.push({ type: "add", text: line.slice(1) }); newSeen++; }
+      else throw new Error("Malformed patch: hunk lines must begin with space, +, or -.");
+    }
+    if (oldSeen !== oldCount || newSeen !== newCount) throw new Error("Malformed patch: hunk line counts do not match its header.");
+    hunks.push({ oldStart, oldCount, ops });
+  }
+  if (!hunks.length) throw new Error("Patch contains no hunks.");
+  let cursor = 0, previousEnd = 0;
+  const output = [];
+  for (const hunk of hunks) {
+    const start = hunk.oldCount === 0 ? hunk.oldStart : hunk.oldStart - 1;
+    if (start < cursor || start > source.length || start < previousEnd) throw new Error("Patch hunks overlap or point outside the current file.");
+    output.push(...source.slice(cursor, start));
+    cursor = start;
+    for (const op of hunk.ops) {
+      if (op.type === "add") output.push(op.text);
+      else {
+        if (source[cursor] !== op.text) throw new Error("Patch context does not match the current file; reread it and generate a fresh patch.");
+        if (op.type === "context") output.push(source[cursor]);
+        cursor++;
+      }
+    }
+    previousEnd = cursor;
+  }
+  output.push(...source.slice(cursor));
+  const result = output.join(newline) + (finalNewline ? newline : "");
+  if (result === original) throw new Error("Patch makes no changes.");
+  return result;
+}
+
 export const toolDefinitions = [
   { name: "list_files", description: "List files and folders inside the workspace. Use a relative path.", input_schema: { type: "object", properties: { path: { type: "string", description: "Relative directory path; defaults to workspace root." } }, required: [] } },
   { name: "search_files", description: "Search text in workspace files. Skips dependency/build folders and limits results.", input_schema: { type: "object", properties: { query: { type: "string" }, path: { type: "string" }, max_results: { type: "integer" } }, required: ["query"] } },
   { name: "read_file", description: "Read a UTF-8 text file inside the workspace.", input_schema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
   { name: "write_file", description: "Create or replace a UTF-8 text file inside the workspace. Existing files are not overwritten unless the user approves.", input_schema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, overwrite: { type: "boolean" } }, required: ["path", "content", "overwrite"] } },
   { name: "edit_file", description: "Replace one exact text occurrence in an existing workspace file. Requires interactive approval.", input_schema: { type: "object", properties: { path: { type: "string" }, old_text: { type: "string" }, new_text: { type: "string" } }, required: ["path", "old_text", "new_text"] } },
+  { name: "apply_patch", description: "Apply a unified diff to one existing workspace file. Supply hunk headers and hunk lines only; exact context matching and interactive approval are required.", input_schema: { type: "object", properties: { path: { type: "string" }, patch: { type: "string" } }, required: ["path", "patch"] } },
   { name: "run_command", description: "Run one executable with argument array in the workspace. Requires explicit interactive approval; shell interpreters and destructive commands are blocked.", input_schema: { type: "object", properties: { command: { type: "string" }, args: { type: "array", items: { type: "string" } } }, required: ["command", "args"] } },
   { name: "git_status", description: "Read-only Git status for the workspace.", input_schema: { type: "object", properties: {}, required: [] } },
   { name: "git_diff", description: "Read-only Git diff. Set staged true to inspect staged changes.", input_schema: { type: "object", properties: { staged: { type: "boolean" } }, required: [] } },
@@ -148,6 +202,18 @@ export async function executeTool(name, input, context = {}) {
     const approval = await requestApproval(`EDIT FILE ${path.relative(ROOT, target)}`, context.approve);
     if (!approval.approved) return approval;
     await atomicWrite(target, original.slice(0, first) + input.new_text + original.slice(first + input.old_text.length));
+    return { success: true, path: path.relative(ROOT, target) };
+  }
+  if (name === "apply_patch") {
+    const target = await safePath(input.path);
+    const stat = await fs.stat(target);
+    if (!stat.isFile() || stat.size > 2 * 1024 * 1024) throw new Error("Patch target must be a regular file no larger than 2 MB.");
+    const original = await fs.readFile(target, "utf8");
+    const updated = applyUnifiedHunks(original, input.patch);
+    const approval = await requestApproval("APPLY PATCH TO FILE " + path.relative(ROOT, target), context.approve);
+    if (!approval.approved) return approval;
+    if (await fs.readFile(target, "utf8") !== original) throw new Error("File changed while approval was pending; reread it and retry.");
+    await atomicWrite(target, updated);
     return { success: true, path: path.relative(ROOT, target) };
   }
   if (name === "run_command") {
