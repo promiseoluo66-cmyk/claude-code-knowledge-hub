@@ -145,3 +145,38 @@ test("agent consumes streamed text events and emits deltas", async () => {
     else process.env.GONKA_API_KEY = previousKey;
   }
 });
+
+test("file edits require and honor the shared approval callback", async () => {
+  await fs.rm(temp, { recursive: true, force: true });
+  await fs.mkdir(temp, { recursive: true });
+  const relative = path.relative(process.cwd(), path.join(temp, "approved-edit.txt"));
+  try {
+    await fs.writeFile(path.join(temp, "approved-edit.txt"), "before");
+    let requestedOperation = "";
+    const denied = await executeTool("edit_file", { path: relative, old_text: "before", new_text: "after" }, {
+      approve: async operation => {
+        requestedOperation = operation;
+        return { approved: false, reason: "denied for test" };
+      }
+    });
+    assert.equal(denied.approved, false);
+    assert.match(requestedOperation, /EDIT FILE/);
+    assert.equal(await fs.readFile(path.join(temp, "approved-edit.txt"), "utf8"), "before");
+    const approved = await executeTool("edit_file", { path: relative, old_text: "before", new_text: "after" }, {
+      approve: async () => ({ approved: true })
+    });
+    assert.equal(approved.success, true);
+    assert.equal(await fs.readFile(path.join(temp, "approved-edit.txt"), "utf8"), "after");
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
+
+test("approved commands run without a shell through the injected approval callback", async () => {
+  const result = await executeTool("run_command", {
+    command: process.execPath,
+    args: ["-e", "process.stdout.write('safe-test')"]
+  }, { approve: async () => ({ approved: true }) });
+  assert.equal(result.stdout, "safe-test");
+  assert.equal(result.exitCode, 0);
+});
