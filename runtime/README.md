@@ -15,6 +15,8 @@ An executable coding-agent foundation using GonkaRouter's Anthropic-compatible M
 cd runtime
 export GONKA_API_KEY="your-key"
 export AGENT_WORKSPACE="/absolute/path/to/project"
+npm ci
+npm run check
 npm test
 npm start
 ```
@@ -56,4 +58,4 @@ Interactive conversations are saved between launches under `~/.rapid-agent/sessi
 
 ## Current development status
 
-This is an early executable runtime, not the finished product. It now has a multi-turn tool loop, streamed Messages API responses, core workspace tools, read-only Git inspection, persistent local sessions, project memory and workspace skill discovery. The automated test workflow also stores its output artifact for diagnosis. Robust diff/patch editing, context compaction, context compaction, remote MCP transports and OAuth, richer skill lifecycle management, a richer interface, installer/update support and full end-to-end testing remain open.
+This is an early executable runtime, not the finished product. It now has a multi-turn tool loop, streamed Messages API responses, core workspace tools, read-only Git inspection, persistent local sessions, project memory, workspace skill discovery and permission-gated local MCP stdio integration. The current automated suite has 16 passing tests, including an MCP server connection and tool-call test. Robust diff/patch editing, context compaction, remote MCP transports and OAuth, richer skill lifecycle management, a richer interface, installer/update support and full product acceptance testing remain open.
