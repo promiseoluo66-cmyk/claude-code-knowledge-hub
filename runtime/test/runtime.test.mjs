@@ -213,3 +213,31 @@ test("workspace skills can be listed and read safely", async () => {
     await fs.rm(path.join(process.cwd(), ".agent"), { recursive: true, force: true });
   }
 });
+
+test("MCP manager is inert without a workspace server configuration", async () => {
+  const { createMcpManager } = await import("../src/mcp.mjs");
+  const manager = await createMcpManager({ workspaceRoot: process.cwd() });
+  assert.deepEqual(manager.toolDefinitions, []);
+  await manager.close();
+  await manager.close();
+});
+
+test("MCP server secrets are resolved from environment and not inherited wholesale", async () => {
+  const { resolveEnvironment } = await import("../src/mcp.mjs");
+  const previousKey = process.env.GONKA_API_KEY;
+  const previousToken = process.env.TEST_MCP_TOKEN;
+  process.env.GONKA_API_KEY = "must-not-leak";
+  process.env.TEST_MCP_TOKEN = "explicit-secret";
+  try {
+    const env = resolveEnvironment({ API_TOKEN: "${TEST_MCP_TOKEN}", SAFE_MODE: "read-only" });
+    assert.equal(env.API_TOKEN, "explicit-secret");
+    assert.equal(env.SAFE_MODE, "read-only");
+    assert.equal(env.GONKA_API_KEY, undefined);
+    assert.throws(() => resolveEnvironment({ API_TOKEN: "plaintext-secret" }), /must reference an environment variable/);
+  } finally {
+    if (previousKey === undefined) delete process.env.GONKA_API_KEY;
+    else process.env.GONKA_API_KEY = previousKey;
+    if (previousToken === undefined) delete process.env.TEST_MCP_TOKEN;
+    else process.env.TEST_MCP_TOKEN = previousToken;
+  }
+});
