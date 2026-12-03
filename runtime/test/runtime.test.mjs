@@ -104,7 +104,7 @@ test("agent resumes an existing conversation with the next user turn", async () 
     });
     assert.equal(requestBody.messages.length, 3);
     assert.equal(requestBody.messages[2].content, "Now explain the result");
-    assert.equal(result.messages.length, 3);
+    assert.equal(result.messages.length, 4);
   } finally {
     if (previousKey === undefined) delete process.env.GONKA_API_KEY;
     else process.env.GONKA_API_KEY = previousKey;
