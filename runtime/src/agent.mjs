@@ -1,3 +1,4 @@
+import { estimateTokens } from "./context.mjs";
 async function readMessagesResponse(response, onText) {
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.includes("text/event-stream")) {
@@ -91,6 +92,11 @@ export async function runAgent({ prompt, messages: priorMessages, onText = () =>
 
   try {
     for (let turn = 0; turn < maxTurns; turn++) {
+      const contextBudget = Number(process.env.AGENT_CONTEXT_BUDGET || 48000);
+      const contextEstimate = estimateTokens(messages);
+      if (Number.isFinite(contextBudget) && contextBudget > 0 && contextEstimate > contextBudget) {
+        throw new Error("Conversation context is over the configured estimate budget (" + contextEstimate + " > " + contextBudget + "). Run /compact explicitly before continuing; no automatic model call was made.");
+      }
       const response = await fetchImpl(baseURL + "/v1/messages", {
         method: "POST",
         headers: {
