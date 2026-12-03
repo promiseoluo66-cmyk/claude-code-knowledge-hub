@@ -445,3 +445,49 @@ test("agent blocks an over-budget context before calling the provider", async ()
     else process.env.AGENT_CONTEXT_BUDGET = previousBudget;
   }
 });
+
+test("provider retries transient HTTP failures and succeeds on the next attempt", async () => {
+  const { requestWithRetry } = await import("../src/provider.mjs");
+  let attempts = 0, delays = [];
+  const response = await requestWithRetry({
+    url: "https://provider.invalid/messages",
+    options: { method: "POST" },
+    maxRetries: 2,
+    baseDelayMs: 10,
+    sleep: async ms => delays.push(ms),
+    fetchImpl: async () => {
+      attempts++;
+      if (attempts === 1) return new Response("busy", { status: 503 });
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(attempts, 2);
+  assert.deepEqual(delays, [10]);
+});
+
+test("provider does not retry permanent HTTP errors and returns the response", async () => {
+  const { requestWithRetry } = await import("../src/provider.mjs");
+  let attempts = 0;
+  const response = await requestWithRetry({
+    url: "https://provider.invalid/messages",
+    options: {},
+    sleep: async () => assert.fail("Permanent error must not retry"),
+    fetchImpl: async () => { attempts++; return new Response("bad request", { status: 400 }); }
+  });
+  assert.equal(response.status, 400);
+  assert.equal(attempts, 1);
+});
+
+test("provider retries temporary network errors with a bounded attempt count", async () => {
+  const { requestWithRetry } = await import("../src/provider.mjs");
+  let attempts = 0;
+  await assert.rejects(() => requestWithRetry({
+    url: "https://provider.invalid/messages",
+    options: {},
+    maxRetries: 1,
+    sleep: async () => {},
+    fetchImpl: async () => { attempts++; throw new Error("connection reset"); }
+  }), /failed after 2 attempt/);
+  assert.equal(attempts, 2);
+});
