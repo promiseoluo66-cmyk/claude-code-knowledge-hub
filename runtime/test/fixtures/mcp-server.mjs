@@ -19,7 +19,7 @@ input.on("line", line => {
   let request;
   try { request = JSON.parse(line); }
   catch { return; }
-  if (!request.id) return;
+  if (request.id === undefined) return;
   if (request.method === "initialize") {
     send({
       jsonrpc: "2.0",
