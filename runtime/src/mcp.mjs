@@ -63,7 +63,6 @@ export function resolveEnvironment(serverEnv = {}) {
       if (rawValue.length > 4096 || /[\r\n]/.test(rawValue)) throw new Error("Invalid MCP environment value.");
       env[key] = rawValue;
     }
-    }
   }
   return env;
 }
