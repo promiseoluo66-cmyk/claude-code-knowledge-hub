@@ -62,6 +62,9 @@ export const toolDefinitions = [
   { name: "run_command", description: "Run one executable with argument array in the workspace. Requires explicit interactive approval; shell interpreters and destructive commands are blocked.", input_schema: { type: "object", properties: { command: { type: "string" }, args: { type: "array", items: { type: "string" } } }, required: ["command", "args"] } },
   { name: "git_status", description: "Read-only Git status for the workspace.", input_schema: { type: "object", properties: {}, required: [] } },
   { name: "git_diff", description: "Read-only Git diff. Set staged true to inspect staged changes.", input_schema: { type: "object", properties: { staged: { type: "boolean" } }, required: [] } },
+  { name: "git_branch", description: "Read the current Git branch name.", input_schema: { type: "object", properties: {}, required: [] } },
+  { name: "git_log", description: "Read recent Git commit history. Limit may be from 1 to 20.", input_schema: { type: "object", properties: { limit: { type: "integer" } }, required: [] } },
+  { name: "git_commit", description: "Stage only the explicitly listed workspace paths and create a local Git commit. Requires explicit user approval. Does not push.", input_schema: { type: "object", properties: { message: { type: "string" }, paths: { type: "array", items: { type: "string" } } }, required: ["message", "paths"] } },
   { name: "read_project_memory", description: "Read the persistent project memory file at .agent/MEMORY.md.", input_schema: { type: "object", properties: {}, required: [] } },
   { name: "update_project_memory", description: "Replace the persistent project memory file. Requires explicit user approval.", input_schema: { type: "object", properties: { content: { type: "string" } }, required: ["content"] } },
   { name: "list_skills", description: "List project skills stored in .agent/skills/*/SKILL.md.", input_schema: { type: "object", properties: {}, required: [] } },
@@ -200,6 +203,34 @@ export async function executeTool(name, input, context = {}) {
     const stat = await fs.stat(skillPath);
     if (stat.size > 65536) throw new Error("Skill file exceeds the 64 KB limit.");
     return await fs.readFile(skillPath, "utf8");
+  }
+  if (name === "git_branch") {
+    const result = await execFileAsync("git", ["branch", "--show-current"], { cwd: ROOT, timeout: 15000 });
+    return result.stdout.trim();
+  }
+  if (name === "git_log") {
+    const limit = Math.max(1, Math.min(Number(input.limit) || 10, 20));
+    const result = await execFileAsync("git", ["log", "-n", String(limit), "--oneline", "--decorate"], { cwd: ROOT, timeout: 15000, maxBuffer: 512 * 1024 });
+    return result.stdout;
+  }
+  if (name === "git_commit") {
+    if (typeof input.message !== "string" || !input.message.trim() || input.message.length > 200) {
+      throw new Error("Commit message must contain 1 to 200 characters.");
+    }
+    if (!Array.isArray(input.paths) || input.paths.length < 1 || input.paths.length > 100 || input.paths.some(item => typeof item !== "string" || !item.trim())) {
+      throw new Error("List 1 to 100 explicit workspace-relative paths to stage.");
+    }
+    const paths = [];
+    for (const item of input.paths) {
+      const target = await safePath(item);
+      paths.push(path.relative(ROOT, target));
+    }
+    const uniquePaths = [...new Set(paths)];
+    const approval = await requestApproval("GIT COMMIT: " + input.message + " | stage only: " + uniquePaths.join(", "), context.approve);
+    if (!approval.approved) return approval;
+    await execFileAsync("git", ["add", "--", ...uniquePaths], { cwd: ROOT, timeout: 30000 });
+    const result = await execFileAsync("git", ["commit", "-m", input.message], { cwd: ROOT, timeout: 30000, maxBuffer: 1024 * 1024 });
+    return { success: true, stdout: result.stdout, stderr: result.stderr };
   }
   if (name === "git_status" || name === "git_diff") {
     const args = name === "git_status" ? ["status", "--short", "--branch"] : ["diff", ...(input.staged ? ["--cached"] : [])];
