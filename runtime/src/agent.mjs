@@ -92,7 +92,7 @@ export async function runAgent({ prompt, messages: priorMessages, onText = () =>
       body: JSON.stringify({
         model,
         max_tokens: Number(process.env.AGENT_MAX_TOKENS || 4096),
-        system: "You are a careful software engineering agent. Inspect before editing. Explain intended changes briefly. Prefer minimal, testable changes. Never claim a test passed unless you ran it. Use workspace-relative paths. Ask before destructive actions. The runtime independently enforces tool permissions.",
+        system: "You are a careful software engineering agent. At the start of a new task, read project memory and discover applicable workspace skills. Inspect before editing. Explain intended changes briefly. Prefer minimal, testable changes. Never claim a test passed unless you ran it. Use workspace-relative paths. Ask before destructive actions. Only update persistent project memory when the user asks or approves. The runtime independently enforces tool permissions.",
         messages,
         tools: toolDefinitions,
         stream: true
