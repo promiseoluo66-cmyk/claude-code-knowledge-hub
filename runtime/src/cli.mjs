@@ -7,6 +7,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { runAgent } from "./agent.mjs";
 import { workspaceRoot } from "./tools.mjs";
+import { compactConversation, contextStats } from "./context.mjs";
 
 const root = workspaceRoot();
 const sessionId = crypto.createHash("sha256").update(root).digest("hex").slice(0, 24);
@@ -39,6 +40,19 @@ async function saveSession(nextMessages) {
   messages = nextMessages;
 }
 
+async function compactSession() {
+  const result = await compactConversation({ messages });
+  await saveSession(result.messages);
+  console.log("Compacted context: estimated " + result.beforeTokens.toLocaleString() + " -> " + result.afterTokens.toLocaleString() + " tokens.");
+  console.log("Summarized " + result.summarizedMessages + " older messages; retained " + result.retainedMessages + " recent messages.");
+}
+
+function showContext() {
+  const stats = contextStats(messages);
+  console.log("Estimated context: " + stats.estimatedTokens.toLocaleString() + " / " + stats.budget.toLocaleString() + " tokens (" + stats.percent + "%).");
+  if (stats.overBudget || stats.percent >= 80) console.log("Context is large. Run /compact when you choose; it makes a model request.");
+}
+
 async function handlePrompt(userPrompt) {
   const result = await runAgent({
     prompt: userPrompt,
@@ -66,7 +80,7 @@ try {
         console.log("Conversation cleared.");
         continue;
       }
-      if (!input.trim()) continue;
+      if (command === "/context") { showContext(); continue; }\n      if (command === "/compact") {\n        try { await compactSession(); }\n        catch (error) { console.error("Compaction error: " + error.message); }\n        continue;\n      }\n      if (!input.trim()) continue;
       try { await handlePrompt(input); }
       catch (error) { console.error("Agent error: " + error.message); }
     }
