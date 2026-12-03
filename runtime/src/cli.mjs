@@ -68,7 +68,9 @@ console.log("Coding Agent · GonkaRouter / DeepSeek\nWorkspace: " + root + "\nSe
 console.log(messages.length ? "Restored previous conversation." : "New conversation.");
 try {
   if (prompt) {
-    await handlePrompt(prompt);
+    if (prompt.toLowerCase() === "/context") showContext();
+    else if (prompt.toLowerCase() === "/compact") await compactSession();
+    else await handlePrompt(prompt);
   } else if (rl) {
     while (true) {
       const input = await rl.question("\nYou> ");
@@ -80,7 +82,8 @@ try {
         console.log("Conversation cleared.");
         continue;
       }
-      if (command === "/context") { showContext(); continue; }\n      if (command === "/compact") {\n        try { await compactSession(); }\n        catch (error) { console.error("Compaction error: " + error.message); }\n        continue;\n      }\n      if (!input.trim()) continue;
+      if (command === "/context") { showContext(); continue; }
+      if (command === "/compact") {\n        try { await compactSession(); }\n        catch (error) { console.error("Compaction error: " + error.message); }\n        continue;\n      }\n      if (!input.trim()) continue;
       try { await handlePrompt(input); }
       catch (error) { console.error("Agent error: " + error.message); }
     }
