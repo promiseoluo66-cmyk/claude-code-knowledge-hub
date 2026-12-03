@@ -387,3 +387,61 @@ test("supports deleting all file content and rejects inconsistent output line nu
     await fs.rm(temp, { recursive: true, force: true });
   }
 });
+
+
+test("context estimate and stats report budget without model calls", async () => {
+  const { estimateTokens, contextStats } = await import("../src/context.mjs");
+  const messages = [{ role: "user", content: "abcdabcd" }];
+  assert.equal(estimateTokens(messages), Math.ceil(JSON.stringify(messages).length / 4));
+  const stats = contextStats(messages, 1);
+  assert.equal(stats.overBudget, true);
+  assert.equal(stats.remaining, 0);
+  assert.ok(stats.percent > 100);
+});
+
+test("explicit compaction summarizes older history and keeps recent turns", async () => {
+  const { compactConversation } = await import("../src/context.mjs");
+  const messages = [];
+  for (let i = 0; i < 16; i++) messages.push({ role: i % 2 ? "assistant" : "user", content: "Turn " + i + " details ".repeat(30) });
+  let body;
+  const result = await compactConversation({
+    messages,
+    apiKey: "test-key",
+    fetchImpl: async (url, options) => {
+      assert.equal(url, "https://api.gonkarouter.io/v1/messages");
+      body = JSON.parse(options.body);
+      return new Response(JSON.stringify({ content: [{ type: "text", text: "Keep the user's goals, decisions, verified progress, and next task." }] }), { status: 200 });
+    }
+  });
+  assert.equal(body.stream, false);
+  assert.equal(result.messages[0].role, "user");
+  assert.match(result.messages[0].content, /Conversation memory summary/);
+  assert.equal(result.retainedMessages, 8);
+  assert.equal(result.summarizedMessages, 8);
+  assert.equal(result.messages.length, 10);
+  assert.ok(result.afterTokens < result.beforeTokens);
+});
+
+test("compaction refuses to run without an API key or sufficient history", async () => {
+  const { compactConversation } = await import("../src/context.mjs");
+  await assert.rejects(() => compactConversation({ messages: [], apiKey: "" }), /GONKA_API_KEY is not set/);
+  await assert.rejects(() => compactConversation({ messages: [{ role: "user", content: "short" }], apiKey: "test" }), /not enough conversation history/);
+});
+
+test("agent blocks an over-budget context before calling the provider", async () => {
+  const { runAgent } = await import("../src/agent.mjs");
+  const previousKey = process.env.GONKA_API_KEY;
+  const previousBudget = process.env.AGENT_CONTEXT_BUDGET;
+  process.env.GONKA_API_KEY = "unit-test-key";
+  process.env.AGENT_CONTEXT_BUDGET = "1";
+  let called = false;
+  try {
+    await assert.rejects(() => runAgent({ prompt: "Context budget test", fetchImpl: async () => { called = true; } }), /over the configured estimate budget/);
+    assert.equal(called, false);
+  } finally {
+    if (previousKey === undefined) delete process.env.GONKA_API_KEY;
+    else process.env.GONKA_API_KEY = previousKey;
+    if (previousBudget === undefined) delete process.env.AGENT_CONTEXT_BUDGET;
+    else process.env.AGENT_CONTEXT_BUDGET = previousBudget;
+  }
+});
