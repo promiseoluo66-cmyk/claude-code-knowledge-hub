@@ -37,7 +37,6 @@ The default model is `deepseek-ai/DeepSeek-V4-Flash-0731`; override it with `ANT
 - Create new files.
 - Edit exact text matches (interactive approval required).
 - Apply single-file unified diff hunks with exact context and line-number checks (interactive approval required).
-- Apply single-file unified diff hunks with exact context checks and interactive approval.
 - Overwrite existing files (interactive approval required).
 - Run individual executables with argument arrays (interactive approval required; shell interpreters are blocked).
 - Inspect Git status, current branch, history and diffs.
@@ -48,7 +47,7 @@ The default model is `deepseek-ai/DeepSeek-V4-Flash-0731`; override it with `ANT
 
 ## Sessions
 
-Interactive conversations are saved between launches under `~/.rapid-agent/sessions`, keyed to the workspace path. Session files are created with owner-only permissions. Enter `/clear` to remove the current conversation. Enter `exit` or `quit` to leave.
+Interactive conversations are saved between launches under `~/.rapid-agent/sessions`, keyed to the workspace path. Session files are created with owner-only permissions. Enter `/context` to inspect the approximate context size without using the model. Enter `/compact` to request a model-generated summary of older messages while retaining recent turns; this sends a Gonka API request and is only run when you explicitly type the command. Enter `/clear` to remove the current conversation. Enter `exit` or `quit` to leave.
 
 ## Safety boundaries
 
@@ -62,4 +61,4 @@ Interactive conversations are saved between launches under `~/.rapid-agent/sessi
 
 ## Current development status
 
-This is an early executable runtime, not the finished product. It now has a multi-turn tool loop, streamed Messages API responses, core workspace tools, read-only Git inspection, persistent local sessions, project memory, workspace skill discovery and permission-gated local MCP stdio integration. The current automated suite has 21 passing tests, including MCP connection/tool-call, Git approval and unified patch editing safety tests. Robust diff/patch editing, context compaction, remote MCP transports and OAuth, richer skill lifecycle management, a richer interface, installer/update support and full product acceptance testing remain open.
+This is an early executable runtime, not the finished product. It now has a multi-turn tool loop, streamed Messages API responses, core workspace tools, read-only Git inspection, persistent local sessions, project memory, workspace skill discovery and permission-gated local MCP stdio integration. The current automated suite is being expanded to cover approximate context budgeting and explicit model-assisted compaction. Context is never automatically compacted; oversized conversations are stopped before a provider request and the CLI directs you to `/compact`.
