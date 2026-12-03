@@ -94,7 +94,8 @@ export async function runAgent({ prompt, messages: priorMessages, onText = () =>
         max_tokens: Number(process.env.AGENT_MAX_TOKENS || 4096),
         system: "You are a careful software engineering agent. Inspect before editing. Explain intended changes briefly. Prefer minimal, testable changes. Never claim a test passed unless you ran it. Use workspace-relative paths. Ask before destructive actions. The runtime independently enforces tool permissions.",
         messages,
-        tools: toolDefinitions
+        tools: toolDefinitions,
+        stream: true
       })
     });
 
