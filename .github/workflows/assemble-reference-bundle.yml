@@ -1,0 +1,107 @@
+name: Assemble complete reference bundle
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out knowledge hub
+        uses: actions/checkout@v4
+
+      - name: Install Git LFS and ZIP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-lfs zip
+          git lfs version
+
+      - name: Clone all four repositories with branches and history
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p reference-bundle/repositories
+
+          clone_repo() {
+            local owner_repo="$1"
+            local folder="$2"
+            local target="reference-bundle/repositories/$folder"
+
+            echo "Cloning $owner_repo"
+            git clone --no-single-branch --recurse-submodules \
+              "https://github.com/$owner_repo.git" "$target"
+
+            git -C "$target" lfs install --local
+            git -C "$target" lfs fetch --all origin
+            git -C "$target" lfs checkout
+
+            git -C "$target" submodule update --init --recursive
+            git -C "$target" submodule foreach --recursive \
+              'git lfs install --local && git lfs fetch --all origin && git lfs checkout'
+
+            echo "Completed $owner_repo"
+          }
+
+          clone_repo "JrCx7scC/claude-code-source" "01-claude-code-source"
+          clone_repo "T-Lab-CUHKSZ/claude-code" "02-t-lab-claude-code"
+          clone_repo "oboard/claude-code-rev" "03-oboard-claude-code-rev"
+          clone_repo "sanbuphy/learn-coding-agent" "04-sanbuphy-learn-coding-agent"
+
+      - name: Write bundle manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "# Complete Claude Code Reference Bundle"
+            echo
+            echo "Generated: $(date -u +'%Y-%m-%d %H:%M:%S UTC')"
+            echo
+            echo "This bundle keeps the four repositories in separate folders."
+            echo "Each clone includes its Git metadata, fetched branches/tags, initialized submodules, and fetched Git LFS objects where present."
+            echo
+            echo "## Sources"
+            echo "- https://github.com/JrCx7scC/claude-code-source"
+            echo "- https://github.com/T-Lab-CUHKSZ/claude-code"
+            echo "- https://github.com/oboard/claude-code-rev"
+            echo "- https://github.com/sanbuphy/learn-coding-agent (canonical destination of the supplied old URL)"
+            echo
+            echo "## Captured revisions"
+            for dir in reference-bundle/repositories/*; do
+              echo
+              echo "### $(basename "$dir")"
+              echo "- Commit: $(git -C "$dir" rev-parse HEAD)"
+              echo "- Branch: $(git -C "$dir" branch --show-current)"
+              echo "- Local branches: $(git -C "$dir" branch --list | wc -l | tr -d ' ')"
+              echo "- Tags: $(git -C "$dir" tag | wc -l | tr -d ' ')"
+              echo "- Submodules:"
+              git -C "$dir" submodule status || true
+              echo "- Git LFS tracked paths:"
+              git -C "$dir" lfs ls-files | wc -l | tr -d ' '
+            done
+            echo
+            echo "## Important source-use notice"
+            echo "These are unmodified upstream repositories, not a merged or relicensed codebase."
+            echo "Keep each repository's own notices and terms. The T-Lab README labels its project research-only; the sanbuphy README states commercial use is prohibited."
+            echo "Do not assume that public availability grants permission for commercial reuse. Check each source's current license and notices before reuse."
+            echo
+            echo "## Restore"
+            echo "Extract the ZIP. Each repository folder contains its Git metadata. For best Git behavior, use Git on a computer or a Git-capable cloud workspace."
+          } > reference-bundle/BUNDLE-MANIFEST.md
+
+      - name: Create one ZIP containing all repositories
+        run: |
+          cd reference-bundle
+          zip -qr ../Claude-Code-Complete-Reference-Bundle.zip .
+
+      - name: Upload the assembled ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Claude-Code-Complete-Reference-Bundle
+          path: Claude-Code-Complete-Reference-Bundle.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
