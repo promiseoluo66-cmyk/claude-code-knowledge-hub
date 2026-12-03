@@ -374,7 +374,7 @@ test("supports deleting all file content and rejects inconsistent output line nu
     await fs.writeFile(target, "only line\n");
     await assert.rejects(() => executeTool("apply_patch", {
       path: relative,
-      patch: "@@ -1,1 +1,1 @@\n-only line\n+replacement"
+      patch: "@@ -1,1 +2,1 @@\n-only line\n+replacement"
     }, { approve: async () => ({ approved: true }) }), /inconsistent new-file line numbers/);
     assert.equal(await fs.readFile(target, "utf8"), "only line\n");
     const deleted = await executeTool("apply_patch", {
