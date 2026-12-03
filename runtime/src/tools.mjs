@@ -81,7 +81,10 @@ export async function executeTool(name, input, context = {}) {
     return entries.map(e => ({ name: e.name, type: e.isDirectory() ? "directory" : e.isSymbolicLink() ? "symlink" : "file" }));
   }
   if (name === "read_file") {
-    return await fs.readFile(await safePath(input.path), "utf8");
+    const target = await safePath(input.path);
+    const stat = await fs.stat(target);
+    if (stat.size > 2 * 1024 * 1024) throw new Error("File exceeds the 2 MB read limit; use search_files or a smaller file.");
+    return await fs.readFile(target, "utf8");
   }
   if (name === "search_files") {
     if (typeof input.query !== "string" || !input.query.trim()) throw new Error("Search query cannot be empty.");
@@ -116,6 +119,7 @@ export async function executeTool(name, input, context = {}) {
     return { results, filesVisited: visited, truncated: visited >= 5000 || results.length >= max };
   }
   if (name === "write_file") {
+    if (typeof input.content !== "string" || input.content.length > 2 * 1024 * 1024) throw new Error("File content must be text no larger than 2 MB.");
     const target = await safePath(input.path, { allowMissing: true });
     await fs.mkdir(path.dirname(target), { recursive: true });
     if (!input.overwrite) {
@@ -163,6 +167,7 @@ export async function executeTool(name, input, context = {}) {
     catch (error) { if (error.code === "ENOENT") return "No project memory has been saved yet."; throw error; }
   }
   if (name === "update_project_memory") {
+    if (typeof input.content !== "string" || input.content.length > 256 * 1024) throw new Error("Project memory must be text no larger than 256 KB.");
     const memoryPath = await safePath(".agent/MEMORY.md", { allowMissing: true });
     const approval = await requestApproval("UPDATE PROJECT MEMORY (.agent/MEMORY.md)", context.approve);
     if (!approval.approved) return approval;
