@@ -36,6 +36,7 @@ The default model is `deepseek-ai/DeepSeek-V4-Flash-0731`; override it with `ANT
 - Read files.
 - Create new files.
 - Edit exact text matches (interactive approval required).
+- Apply single-file unified diff hunks with exact context checks and interactive approval.
 - Overwrite existing files (interactive approval required).
 - Run individual executables with argument arrays (interactive approval required; shell interpreters are blocked).
 - Inspect Git status, current branch, history and diffs.
