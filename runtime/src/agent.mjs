@@ -70,7 +70,7 @@ async function readMessagesResponse(response, onText) {
 const DEFAULT_BASE_URL = "https://api.gonkarouter.io";
 const DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4-Flash-0731";
 
-export async function runAgent({ prompt, messages: priorMessages, onText = () => {}, fetchImpl = fetch, maxTurns = 20 }) {
+export async function runAgent({ prompt, messages: priorMessages, onText = () => {}, approve, fetchImpl = fetch, maxTurns = 20 }) {
   const apiKey = process.env.GONKA_API_KEY;
   if (!apiKey) throw new Error("GONKA_API_KEY is not set. Add it to your environment; never put it in source files.");
   const { toolDefinitions, executeTool } = await import("./tools.mjs");
@@ -114,7 +114,7 @@ export async function runAgent({ prompt, messages: priorMessages, onText = () =>
         transcript.push(block.text || "");
       } else if (block.type === "tool_use") {
         let result;
-        try { result = await executeTool(block.name, block.input ?? {}); }
+        try { result = await executeTool(block.name, block.input ?? {}, { approve }); }
         catch (error) { result = { error: error.message }; }
         toolResults.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(result) });
       }
