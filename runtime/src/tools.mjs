@@ -6,33 +6,94 @@ import { approveCommand } from "./permissions.mjs";
 
 const execFileAsync = promisify(execFile);
 const ROOT = path.resolve(process.env.AGENT_WORKSPACE ?? process.cwd());
+const IGNORED_DIRS = new Set([".git", "node_modules", "dist", "build", ".next", "coverage"]);
 
-function resolveWorkspacePath(input) {
-  const resolved = path.resolve(ROOT, input || ".");
-  if (resolved !== ROOT && !resolved.startsWith(ROOT + path.sep)) {
+async function safePath(input, { allowMissing = false } = {}) {
+  const candidate = path.resolve(ROOT, input || ".");
+  if (candidate !== ROOT && !candidate.startsWith(ROOT + path.sep)) {
     throw new Error("Path is outside the selected workspace.");
   }
-  return resolved;
+  let real;
+  try {
+    real = await fs.realpath(candidate);
+  } catch (error) {
+    if (!allowMissing || error.code !== "ENOENT") throw error;
+    const parent = await fs.realpath(path.dirname(candidate));
+    if (parent !== ROOT && !parent.startsWith(ROOT + path.sep)) {
+      throw new Error("Path resolves outside the selected workspace.");
+    }
+    real = path.join(parent, path.basename(candidate));
+  }
+  if (real !== ROOT && !real.startsWith(ROOT + path.sep)) {
+    throw new Error("Path resolves outside the selected workspace.");
+  }
+  return real;
+}
+
+async function atomicWrite(target, content) {
+  const temporary = path.join(path.dirname(target), `.agent-tmp-${process.pid}-${Date.now()}`);
+  try {
+    await fs.writeFile(temporary, content, { encoding: "utf8", flag: "wx" });
+    await fs.rename(temporary, target);
+  } finally {
+    await fs.rm(temporary, { force: true }).catch(() => {});
+  }
 }
 
 export const toolDefinitions = [
   { name: "list_files", description: "List files and folders inside the workspace. Use a relative path.", input_schema: { type: "object", properties: { path: { type: "string", description: "Relative directory path; defaults to workspace root." } }, required: [] } },
+  { name: "search_files", description: "Search text in workspace files. Skips dependency/build folders and limits results.", input_schema: { type: "object", properties: { query: { type: "string" }, path: { type: "string" }, max_results: { type: "integer" } }, required: ["query"] } },
   { name: "read_file", description: "Read a UTF-8 text file inside the workspace.", input_schema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
-  { name: "write_file", description: "Create or replace a UTF-8 text file inside the workspace. Existing files are not overwritten unless the user has approved the operation in this session.", input_schema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, overwrite: { type: "boolean" } }, required: ["path", "content", "overwrite"] } },
-  { name: "run_command", description: "Run a command in the workspace. Every command requires explicit interactive user approval. Destructive commands are blocked.", input_schema: { type: "object", properties: { command: { type: "string", description: "Executable name, not a shell expression." }, args: { type: "array", items: { type: "string" } } }, required: ["command", "args"] } }
+  { name: "write_file", description: "Create or replace a UTF-8 text file inside the workspace. Existing files are not overwritten unless the user approves.", input_schema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, overwrite: { type: "boolean" } }, required: ["path", "content", "overwrite"] } },
+  { name: "edit_file", description: "Replace one exact text occurrence in an existing workspace file. Requires interactive approval.", input_schema: { type: "object", properties: { path: { type: "string" }, old_text: { type: "string" }, new_text: { type: "string" } }, required: ["path", "old_text", "new_text"] } },
+  { name: "run_command", description: "Run one executable with argument array in the workspace. Requires explicit interactive approval; shell interpreters and destructive commands are blocked.", input_schema: { type: "object", properties: { command: { type: "string" }, args: { type: "array", items: { type: "string" } } }, required: ["command", "args"] } },
+  { name: "git_status", description: "Read-only Git status for the workspace.", input_schema: { type: "object", properties: {}, required: [] } },
+  { name: "git_diff", description: "Read-only Git diff. Set staged true to inspect staged changes.", input_schema: { type: "object", properties: { staged: { type: "boolean" } }, required: [] } }
 ];
 
 export async function executeTool(name, input) {
   if (name === "list_files") {
-    const target = resolveWorkspacePath(input.path);
+    const target = await safePath(input.path || ".");
     const entries = await fs.readdir(target, { withFileTypes: true });
-    return entries.map(e => ({ name: e.name, type: e.isDirectory() ? "directory" : "file" }));
+    return entries.map(e => ({ name: e.name, type: e.isDirectory() ? "directory" : e.isSymbolicLink() ? "symlink" : "file" }));
   }
   if (name === "read_file") {
-    return await fs.readFile(resolveWorkspacePath(input.path), "utf8");
+    return await fs.readFile(await safePath(input.path), "utf8");
+  }
+  if (name === "search_files") {
+    if (typeof input.query !== "string" || !input.query.trim()) throw new Error("Search query cannot be empty.");
+    const start = await safePath(input.path || ".");
+    const max = Math.max(1, Math.min(Number(input.max_results) || 50, 200));
+    const results = [];
+    let visited = 0;
+    async function walk(dir) {
+      if (results.length >= max || visited >= 5000) return;
+      const entries = await fs.readdir(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (results.length >= max || visited >= 5000) break;
+        if (entry.isSymbolicLink()) continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (!IGNORED_DIRS.has(entry.name)) await walk(full);
+        } else if (entry.isFile()) {
+          visited++;
+          const stat = await fs.stat(full);
+          if (stat.size > 1024 * 1024) continue;
+          const text = await fs.readFile(full, "utf8").catch(() => "");
+          const lines = text.split(/\r?\n/);
+          lines.forEach((line, index) => {
+            if (line.toLowerCase().includes(input.query.toLowerCase()) && results.length < max) {
+              results.push({ path: path.relative(ROOT, full), line: index + 1, text: line.slice(0, 500) });
+            }
+          });
+        }
+      }
+    }
+    await walk(start);
+    return { results, filesVisited: visited, truncated: visited >= 5000 || results.length >= max };
   }
   if (name === "write_file") {
-    const target = resolveWorkspacePath(input.path);
+    const target = await safePath(input.path, { allowMissing: true });
     await fs.mkdir(path.dirname(target), { recursive: true });
     if (!input.overwrite) {
       const handle = await fs.open(target, "wx").catch(error => {
@@ -43,19 +104,40 @@ export async function executeTool(name, input) {
     } else {
       const approval = await approveCommand(`OVERWRITE FILE ${path.relative(ROOT, target)}`);
       if (!approval.approved) return approval;
-      await fs.writeFile(target, input.content, "utf8");
+      await atomicWrite(target, input.content);
     }
+    return { success: true, path: path.relative(ROOT, target) };
+  }
+  if (name === "edit_file") {
+    if (typeof input.old_text !== "string" || !input.old_text) throw new Error("old_text must be a non-empty exact string.");
+    const target = await safePath(input.path);
+    const original = await fs.readFile(target, "utf8");
+    const first = original.indexOf(input.old_text);
+    if (first < 0) throw new Error("The exact text to replace was not found; reread the file before editing.");
+    if (original.indexOf(input.old_text, first + input.old_text.length) >= 0) throw new Error("The exact text occurs more than once; provide a more specific match.");
+    const approval = await approveCommand(`EDIT FILE ${path.relative(ROOT, target)}`);
+    if (!approval.approved) return approval;
+    await atomicWrite(target, original.slice(0, first) + input.new_text + original.slice(first + input.old_text.length));
     return { success: true, path: path.relative(ROOT, target) };
   }
   if (name === "run_command") {
     if (typeof input.command !== "string" || !Array.isArray(input.args) || input.args.some(a => typeof a !== "string")) {
       throw new Error("Invalid command input.");
     }
+    const executable = path.basename(input.command).toLowerCase();
+    if (["sh", "bash", "zsh", "fish", "cmd", "powershell", "pwsh"].includes(executable)) {
+      throw new Error("Shell interpreters are disabled. Run a specific executable with explicit arguments.");
+    }
     const commandLine = [input.command, ...input.args].join(" ");
     const approval = await approveCommand(commandLine);
     if (!approval.approved) return approval;
     const result = await execFileAsync(input.command, input.args, { cwd: ROOT, timeout: 120000, maxBuffer: 2 * 1024 * 1024, windowsHide: true });
     return { stdout: result.stdout, stderr: result.stderr, exitCode: 0 };
+  }
+  if (name === "git_status" || name === "git_diff") {
+    const args = name === "git_status" ? ["status", "--short", "--branch"] : ["diff", ...(input.staged ? ["--cached"] : [])];
+    const result = await execFileAsync("git", args, { cwd: ROOT, timeout: 15000, maxBuffer: 1024 * 1024 });
+    return result.stdout;
   }
   throw new Error(`Unknown tool: ${name}`);
 }
