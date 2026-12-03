@@ -223,7 +223,10 @@ export async function executeTool(name, input, context = {}) {
     const paths = [];
     for (const item of input.paths) {
       const target = await safePath(item);
-      paths.push(path.relative(ROOT, target));
+      const relative = path.relative(ROOT, target);
+      if (relative === ".git" || relative.startsWith(".git" + path.sep)) throw new Error("Git metadata cannot be staged by the agent.");
+      if (!(await fs.stat(target)).isFile()) throw new Error("Only explicit file paths can be staged; directories and workspace-wide staging are not allowed.");
+      paths.push(relative);
     }
     const uniquePaths = [...new Set(paths)];
     const approval = await requestApproval("GIT COMMIT: " + input.message + " | stage only: " + uniquePaths.join(", "), context.approve);
