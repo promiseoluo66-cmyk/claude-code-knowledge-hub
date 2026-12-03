@@ -64,7 +64,13 @@ export const toolDefinitions = [
   { name: "git_diff", description: "Read-only Git diff. Set staged true to inspect staged changes.", input_schema: { type: "object", properties: { staged: { type: "boolean" } }, required: [] } }
 ];
 
-async function requestApproval(command, approvalCallback) {\n  if (isDangerousCommand(command)) return { approved: false, reason: "Blocked by the safety policy." };\n  if (typeof approvalCallback === "function") return approvalCallback(command);\n  return approveCommand(command);\n}\n\nexport async function executeTool(name, input, context = {}) {
+async function requestApproval(command, approvalCallback) {
+  if (isDangerousCommand(command)) return { approved: false, reason: "Blocked by the safety policy." };
+  if (typeof approvalCallback === "function") return approvalCallback(command);
+  return approveCommand(command);
+}
+
+export async function executeTool(name, input, context = {}) {
   if (name === "list_files") {
     const target = await safePath(input.path || ".");
     const entries = await fs.readdir(target, { withFileTypes: true });
