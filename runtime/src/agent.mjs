@@ -11,16 +11,15 @@ async function readMessagesResponse(response, onText) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  let eventData = [];
   const blocks = new Map();
   let stopReason = null;
   let providerError = null;
 
   function handleEvent(raw) {
     if (!raw.trim()) return;
-    const dataLines = raw.split(/\\r?\\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart());
+    const dataLines = raw.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart());
     if (!dataLines.length) return;
-    const data = dataLines.join("\\n");
+    const data = dataLines.join("\n");
     if (data === "[DONE]") return;
     let event;
     try { event = JSON.parse(data); } catch { return; }
@@ -56,7 +55,7 @@ async function readMessagesResponse(response, onText) {
     const { value, done } = await reader.read();
     buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
     let boundary;
-    while ((boundary = buffer.indexOf("\\n\\n")) >= 0) {
+    while ((boundary = buffer.indexOf("\n\n")) >= 0) {
       const raw = buffer.slice(0, boundary);
       buffer = buffer.slice(boundary + 2);
       handleEvent(raw);
