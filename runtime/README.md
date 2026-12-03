@@ -53,4 +53,4 @@ Interactive conversations are saved between launches under `~/.rapid-agent/sessi
 
 ## Current development status
 
-This is an early executable runtime, not the finished product. It now has a multi-turn tool loop, core workspace tools, read-only Git inspection and persistent local sessions. Streaming output, robust diff/patch editing, context compaction, long-term project memory, MCP, skills, a richer interface, installer/update support and full end-to-end testing remain open.
+This is an early executable runtime, not the finished product. It now has a multi-turn tool loop, streamed Messages API responses, core workspace tools, read-only Git inspection and persistent local sessions. Robust diff/patch editing, context compaction, long-term project memory, MCP, skills, a richer interface, installer/update support and full end-to-end testing remain open.
