@@ -5,6 +5,16 @@ const MAX_SERVERS = 8;
 const MAX_TOOLS = 100;
 const MAX_RESULT_CHARS = 50000;
 
+function withTimeout(promise, milliseconds, label) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label + " timed out after " + milliseconds + " ms.")), milliseconds);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+
 function assertInside(root, candidate) {
   const resolved = path.resolve(candidate);
   if (resolved !== root && !resolved.startsWith(root + path.sep)) {
@@ -107,8 +117,8 @@ export async function createMcpManager({ workspaceRoot, approve, onNotice = () =
         stderr: "inherit",
         maxBufferSize: 10 * 1024 * 1024
       });
-      await client.connect(transport);
-      const response = await client.listTools();
+      await withTimeout(client.connect(transport), 15000, "MCP server initialization");
+      const response = await withTimeout(client.listTools(), 15000, "MCP tools/list");
       connections.set(serverName, { client, transport, toolNames: new Set() });
       for (const tool of response.tools || []) {
         if (tools.length >= MAX_TOOLS) break;
@@ -123,7 +133,7 @@ export async function createMcpManager({ workspaceRoot, approve, onNotice = () =
       }
       onNotice("Connected MCP server " + serverName + " (" + (response.tools || []).length + " advertised tool(s)).");
     } catch (error) {
-      try { await client?.close(); } catch {}
+      try { if (client) await withTimeout(client.close(), 3000, "MCP client cleanup"); } catch {}
       try { await transport?.close(); } catch {}
       onNotice("MCP server " + serverName + " failed to connect: " + error.message);
     }
@@ -142,7 +152,7 @@ export async function createMcpManager({ workspaceRoot, approve, onNotice = () =
         ? await approve("CALL MCP TOOL " + serverName + "/" + toolName)
         : { approved: false, reason: "Interactive approval is required." };
       if (!approval?.approved) return approval;
-      const result = await connection.client.callTool({ name: toolName, arguments: input || {} });
+      const result = await withTimeout(connection.client.callTool({ name: toolName, arguments: input || {} }), 30000, "MCP tool call");
       const content = (result.content || []).map(block => {
         if (block.type === "text") return block.text;
         return "[MCP content: " + block.type + "]";
@@ -154,7 +164,7 @@ export async function createMcpManager({ workspaceRoot, approve, onNotice = () =
     async close() {
       if (closed) return;
       closed = true;
-      await Promise.allSettled([...connections.values()].map(connection => connection.client.close()));
+      await Promise.allSettled([...connections.values()].map(connection => withTimeout(connection.client.close(), 5000, "MCP client shutdown")));
     }
   };
 }
