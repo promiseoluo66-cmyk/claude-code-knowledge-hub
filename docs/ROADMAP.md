@@ -64,7 +64,7 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 ## Stage 6 — Full coding subagents: in progress
 
 - [x] 6.1 Worker lifecycle foundation: task IDs, research/coding/testing/security roles, independent JSON contexts, queued/running/terminal status, list/get/wait/cancel, bounded concurrency, and failure capture.
-- [ ] 6.2 Workspace isolation: separate Git worktrees per coding worker and safe cleanup.
+- [x] 6.2 Workspace isolation: separate Git worktrees and task-specific branches outside the source repository; safe cleanup refuses dirty worktrees unless discard is explicitly requested.
 - [ ] 6.3 Delegation: main agent creates scoped worker tasks and reviews collected results.
 - [ ] 6.4 CLI controls: inspect, monitor, and cancel workers.
 - [ ] 6.5 Security and reliability: prompt injection, secret filtering, tool allowlists, timeouts, concurrent execution, cleanup, and failure recovery.
