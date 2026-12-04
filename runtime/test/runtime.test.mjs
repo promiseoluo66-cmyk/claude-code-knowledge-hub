@@ -595,7 +595,7 @@ test("end-to-end coding task reads, patches, verifies and returns a result with 
     { content: [{ type: "tool_use", id: "read-1", name: "read_file", input: { path: relative } }], stop_reason: "tool_use" },
     { content: [{ type: "tool_use", id: "patch-1", name: "apply_patch", input: {
       path: relative,
-      patch: "@@ -1,1 +1,1 @@\n-export function greeting() { return \\"hello\\"; }\n+export function greeting() { return \\"hello world\\"; }"
+      patch: '@@ -1,1 +1,1 @@\n-export function greeting() { return "hello"; }\n+export function greeting() { return "hello world"; }'
     } }], stop_reason: "tool_use" },
     { content: [{ type: "tool_use", id: "read-2", name: "read_file", input: { path: relative } }], stop_reason: "tool_use" },
     { content: [{ type: "text", text: "Updated greeting.js and verified the new greeting implementation." }], stop_reason: "end_turn" }
