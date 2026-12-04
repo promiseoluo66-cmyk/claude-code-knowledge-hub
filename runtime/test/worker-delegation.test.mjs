@@ -6,6 +6,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createWorkerDelegation, workerToolDefinitions } from "../src/worker-delegation.mjs";
+import { WorktreeManager } from "../src/worktree-manager.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -67,11 +68,9 @@ test("coding workers receive a dedicated worktree and a separate branch", async 
         await fs.writeFile(path.join(workspace, "worker.txt"), "isolated change");
         return { changed: true };
       },
-      worktreeManager: undefined,
+      worktreeManager: new WorktreeManager({ repositoryRoot, worktreeRoot: path.join(temp, "worktrees") }),
       maxConcurrency: 1
     });
-    // Pin worktree storage to this test's private temporary directory.
-    delegation.worktrees.constructor;
     const created = await delegation.executeTool("worker_delegate", {
       role: "coding",
       prompt: "Add a small isolated file",
