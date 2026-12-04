@@ -28,6 +28,7 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Workspace file listing, reading, searching, creation and guarded editing.
 - [x] Exact-context unified patch support with path and line checks.
 - [x] Git inspection and approval-gated local commits; no push capability.
+- [x] Hard-block dangerous commands before custom approval callbacks; tests cover Git global-option and CLI-flag bypasses.
 - [x] Individual executable runner; shell interpreters and dangerous commands blocked.
 - [x] Approval-gated local MCP stdio integration, tool calls, timeouts and cleanup.
 - [ ] Expand command allowlisting, audit records and MCP process lifecycle tests.
