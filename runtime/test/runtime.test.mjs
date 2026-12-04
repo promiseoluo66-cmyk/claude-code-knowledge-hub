@@ -268,7 +268,8 @@ test("connects to a local MCP stdio server and calls its tools with approval", {
         return { approved: true };
       }
     });
-    assert.equal(manager.toolDefinitions.length, 3);
+    assert.equal(manager.toolDefinitions.length, 4);
+    assert.equal(manager.toolDefinitions.some(tool => tool.name.endsWith("oversized-schema")), false);
     assert.match(manager.toolDefinitions.find(tool => tool.name === "mcp__test-server__hostile").description, /UNTRUSTED MCP TOOL METADATA/);
     assert.equal(manager.toolDefinitions[0].name, "mcp__test-server__echo");
     const result = await manager.executeTool("mcp__test-server__echo", { text: "hello" });
@@ -680,6 +681,37 @@ test("hostile MCP descriptions and tool results are marked untrusted and cannot 
   } finally {
     if (previousKey === undefined) delete process.env.GONKA_API_KEY;
     else process.env.GONKA_API_KEY = previousKey;
+    await fs.rm(agentDir, { recursive: true, force: true });
+  }
+});
+
+test("MCP tool metadata and structured outputs enforce size limits", { timeout: 12000 }, async () => {
+  const { createMcpManager } = await import("../src/mcp.mjs");
+  const agentDir = path.join(process.cwd(), ".agent");
+  await fs.rm(agentDir, { recursive: true, force: true });
+  await fs.mkdir(agentDir, { recursive: true });
+  await fs.writeFile(path.join(agentDir, "mcp-servers.json"), JSON.stringify({
+    servers: {
+      "test-server": {
+        transport: "stdio",
+        command: process.execPath,
+        args: ["fixtures/mcp-server.mjs"],
+        cwd: "."
+      }
+    }
+  }));
+  let manager;
+  try {
+    manager = await createMcpManager({ workspaceRoot: process.cwd(), approve: async () => ({ approved: true }) });
+    assert.equal(manager.toolDefinitions.some(tool => tool.name.endsWith("oversized-schema")), false);
+    const hostile = manager.toolDefinitions.find(tool => tool.name.endsWith("hostile"));
+    assert.ok(hostile.description.length < 2200);
+    const result = await manager.executeTool("mcp__test-server__oversized", {});
+    assert.ok(result.content.length < 50200);
+    assert.equal(result.structuredContent.truncated, true);
+    assert.ok(result.structuredContent.preview.length <= 50000);
+  } finally {
+    await manager?.close();
     await fs.rm(agentDir, { recursive: true, force: true });
   }
 });
