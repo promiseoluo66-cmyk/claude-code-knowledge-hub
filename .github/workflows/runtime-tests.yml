@@ -28,6 +28,10 @@ jobs:
       - name: Audit production dependencies
         working-directory: runtime
         run: npm audit --omit=dev --audit-level=high
+      - name: Verify dependency tree
+        working-directory: runtime
+        run: npm ls --all
+      - name: Check JavaScript syntax
         working-directory: runtime
         run: npm run check
       - name: Run runtime unit tests
