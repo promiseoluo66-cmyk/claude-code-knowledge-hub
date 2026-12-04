@@ -588,14 +588,14 @@ test("end-to-end coding task reads, patches, verifies and returns a result with 
   await fs.mkdir(taskDir, { recursive: true });
   const target = path.join(taskDir, "greeting.js");
   const relative = path.relative(process.cwd(), target);
-  await fs.writeFile(target, "export function greeting() { return \"hello\"; }\\n");
+  await fs.writeFile(target, "export function greeting() { return \"hello\"; }\n");
   const previousKey = process.env.GONKA_API_KEY;
   process.env.GONKA_API_KEY = "mocked-provider-test-key";
   const replies = [
     { content: [{ type: "tool_use", id: "read-1", name: "read_file", input: { path: relative } }], stop_reason: "tool_use" },
     { content: [{ type: "tool_use", id: "patch-1", name: "apply_patch", input: {
       path: relative,
-      patch: "@@ -1,1 +1,1 @@\\n-export function greeting() { return \\"hello\\"; }\\n+export function greeting() { return \\"hello world\\"; }"
+      patch: "@@ -1,1 +1,1 @@\n-export function greeting() { return \\"hello\\"; }\n+export function greeting() { return \\"hello world\\"; }"
     } }], stop_reason: "tool_use" },
     { content: [{ type: "tool_use", id: "read-2", name: "read_file", input: { path: relative } }], stop_reason: "tool_use" },
     { content: [{ type: "text", text: "Updated greeting.js and verified the new greeting implementation." }], stop_reason: "end_turn" }
@@ -616,7 +616,7 @@ test("end-to-end coding task reads, patches, verifies and returns a result with 
     });
     assert.equal(result.turns, 4);
     assert.equal(result.text, "Updated greeting.js and verified the new greeting implementation.");
-    assert.equal(await fs.readFile(target, "utf8"), "export function greeting() { return \"hello world\"; }\\n");
+    assert.equal(await fs.readFile(target, "utf8"), "export function greeting() { return \"hello world\"; }\n");
     assert.equal(requestBodies.length, 4);
     const finalToolResult = requestBodies[3].messages.at(-1).content[0].content;
     assert.match(finalToolResult, /hello world/);
