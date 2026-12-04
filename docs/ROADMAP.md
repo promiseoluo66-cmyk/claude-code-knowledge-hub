@@ -61,6 +61,16 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Re-run clean-install, dependency-tree, syntax, full runtime tests, and repository unit tests after the hardening changes.
 - [x] Document residual limits: portable Node path checks cannot eliminate every hostile-local-process TOCTOU race; directory fsync support varies by platform; concurrent whole-session writes are last-writer-wins, not merged.
 
+## Stage 6 — Full coding subagents: in progress
+
+- [x] 6.1 Worker lifecycle foundation: task IDs, research/coding/testing/security roles, independent JSON contexts, queued/running/terminal status, list/get/wait/cancel, bounded concurrency, and failure capture.
+- [ ] 6.2 Workspace isolation: separate Git worktrees per coding worker and safe cleanup.
+- [ ] 6.3 Delegation: main agent creates scoped worker tasks and reviews collected results.
+- [ ] 6.4 CLI controls: inspect, monitor, and cancel workers.
+- [ ] 6.5 Security and reliability: prompt injection, secret filtering, tool allowlists, timeouts, concurrent execution, cleanup, and failure recovery.
+
+Stage 6.1 currently provides an in-memory lifecycle manager with an injected runner. It does not yet launch independent model sessions or processes. Running cancellation is cooperative until process isolation is implemented. See `docs/SUBAGENTS.md`.
+
 ## Stage 5 — Usability and packaging: complete
 - [x] Interactive and one-shot CLI.
 - [x] Phone-readable README, setup commands and session controls.
