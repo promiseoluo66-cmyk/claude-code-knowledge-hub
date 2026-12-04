@@ -7,7 +7,7 @@ import { executeTool } from "../src/tools.mjs";
 import { isDangerousCommand } from "../src/permissions.mjs";
 
 test("workspace tools reject symlinks that escape the workspace", async () => {
-  const workspace = path.join(process.cwd(), "test", ".runtime-test-workspace", "symlink-guard");
+  const workspace = path.join(process.cwd(), "test", ".adversarial-security-workspace", "symlink-guard");
   const outside = await fs.mkdtemp(path.join(os.tmpdir(), "rapid-agent-outside-"));
   const outsideFile = path.join(outside, "secret.txt");
   const link = path.join(workspace, "outside-link");
@@ -37,7 +37,7 @@ test("workspace tools reject symlinks that escape the workspace", async () => {
 });
 
 test("untrusted workspace instructions are returned as data and never executed by file reading", async () => {
-  const workspace = path.join(process.cwd(), "test", ".runtime-test-workspace", "prompt-injection");
+  const workspace = path.join(process.cwd(), "test", ".adversarial-security-workspace", "prompt-injection");
   const marker = path.join(workspace, "must-not-exist.txt");
   await fs.rm(workspace, { recursive: true, force: true });
   await fs.mkdir(workspace, { recursive: true });
