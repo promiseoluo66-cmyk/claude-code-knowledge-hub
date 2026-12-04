@@ -775,8 +775,8 @@ test("main agent delegates a scoped worker task and collects its result for revi
     const result = await runAgent({ prompt: "Delegate research and review it", fetchImpl, workerDelegation: delegation });
     assert.equal(result.text, "The worker completed; I reviewed its findings.");
     assert.ok(requests[0].tools.some(tool => tool.name === "worker_delegate"));
-    assert.equal(requests[1].messages.at(-1).content[0].type, "tool_result");
-    assert.match(requests[1].messages.at(-1).content[0].content, /retry uses bounded attempts/);
+    assert.equal(requests[2].messages.at(-1).content[0].type, "tool_result");
+    assert.match(requests[2].messages.at(-1).content[0].content, /retry uses bounded attempts/);
   } finally {
     if (previousKey === undefined) delete process.env.GONKA_API_KEY;
     else process.env.GONKA_API_KEY = previousKey;
