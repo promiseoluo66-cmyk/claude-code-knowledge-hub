@@ -25,7 +25,7 @@ jobs:
       - name: Install runtime dependencies
         working-directory: runtime
         run: npm ci --ignore-scripts
-      - name: Check JavaScript syntax
+      - name: Audit production dependencies\n        working-directory: runtime\n        run: npm audit --omit=dev --audit-level=high\n      - name: Verify dependency tree\n        working-directory: runtime\n        run: npm ls --all\n      - name: Check JavaScript syntax
         working-directory: runtime
         run: npm run check
       - name: Run runtime unit tests
