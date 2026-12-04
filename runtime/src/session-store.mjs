@@ -46,6 +46,22 @@ async function preserveDamagedFile(sessionPath, suffix) {
   return preservedPath;
 }
 
+async function syncDirectory(directory) {
+  let handle;
+  try {
+    handle = await fs.open(directory, "r");
+    await handle.sync();
+  } catch (error) {
+    const unsupportedOnWindows = process.platform === "win32" &&
+      ["EACCES", "EISDIR", "EINVAL", "ENOTSUP", "EPERM"].includes(error.code);
+    if (!unsupportedOnWindows) {
+      throw new Error("Unable to sync the session directory after replacement: " + error.message, { cause: error });
+    }
+  } finally {
+    await handle?.close().catch(() => {});
+  }
+}
+
 export async function loadSession(sessionPath, workspace) {
   if (typeof sessionPath !== "string" || !path.isAbsolute(sessionPath)) {
     throw new Error("Session path must be absolute.");
@@ -135,11 +151,12 @@ export async function saveSession(sessionPath, workspace, messages) {
   try {
     handle = await fs.open(temporaryPath, "wx", 0o600);
     await handle.writeFile(serialized, "utf8");
+    await handle.chmod(0o600);
     await handle.sync();
     await handle.close();
     handle = undefined;
     await fs.rename(temporaryPath, sessionPath);
-    await fs.chmod(sessionPath, 0o600);
+    await syncDirectory(directory);
   } finally {
     await handle?.close().catch(() => {});
     await fs.rm(temporaryPath, { force: true }).catch(() => {});
