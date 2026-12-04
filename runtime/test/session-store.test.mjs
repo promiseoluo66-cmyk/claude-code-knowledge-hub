@@ -71,7 +71,7 @@ test("session store rejects invalid message structures without replacing prior d
     await saveSession(sessionPath, directory, [{ role: "user", content: "keep me" }]);
     await assert.rejects(
       () => saveSession(sessionPath, directory, [{ role: "system", content: "invalid" }]),
-      /invalid workspace or message data/
+      /invalid path, workspace, or message data/
     );
     assert.equal((await loadSession(sessionPath, directory)).messages[0].content, "keep me");
   } finally {
