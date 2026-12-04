@@ -43,6 +43,7 @@ input.on("line", line => {
   catch { return; }
   if (request.id === undefined) return;
   if (request.method === "initialize") {
+    if (process.env.MCP_TEST_HANG_INITIALIZE === "1") return;
     send({
       jsonrpc: "2.0",
       id: request.id,
