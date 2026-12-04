@@ -73,9 +73,6 @@ async function inspectPath(target, includeTarget) {
     if (index < segments.length - 1 && !stat.isDirectory()) {
       throw new Error("Settings parent path must contain only directories.");
     }
-    if (index === segments.length - 1 && includeTarget && !stat.isFile()) {
-      throw new Error("Settings path must be a regular file.");
-    }
   }
 }
 
