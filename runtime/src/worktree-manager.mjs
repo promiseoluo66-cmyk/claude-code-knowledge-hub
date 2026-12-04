@@ -25,7 +25,9 @@ async function ensureDirectory(directory) {
   if (!info.isDirectory() || info.isSymbolicLink()) {
     throw new Error("Worktree storage must be a real directory, not a symlink.");
   }
-  await fs.chmod(directory, 0o700);
+  if (process.platform !== "win32" && (info.mode & 0o077) !== 0) {
+    throw new Error("Worktree storage permissions are too broad; use a directory accessible only to the current user.");
+  }
 }
 
 export class WorktreeManager {
@@ -49,7 +51,7 @@ export class WorktreeManager {
     if (gitRoot !== realRoot) throw new Error("Worktree manager must use the Git repository root.");
     await ensureDirectory(this.#storageRoot);
     const realStorage = await fs.realpath(this.#storageRoot);
-    if (realStorage === realRoot || realRoot.startsWith(realStorage + path.sep)) {
+    if (realStorage === realRoot || realRoot.startsWith(realStorage + path.sep) || realStorage.startsWith(realRoot + path.sep)) {
       throw new Error("Worktree storage must be outside the source repository.");
     }
     this.#repositoryRoot = realRoot;
