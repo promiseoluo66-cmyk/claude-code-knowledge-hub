@@ -57,7 +57,9 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Sync the session file before rename and sync its parent directory after rename so file contents and the replacement directory entry are flushed where the platform supports directory fsync; unsupported Windows directory-sync errors are handled explicitly.
 - [x] Require approval before reading sensitive workspace files and exclude those files from text search; verify denied reads do not leak file contents into the model transcript.
 - [x] Add production dependency audit and complete dependency-tree verification to CI; latest audit reported zero vulnerabilities and dependency-tree verification passed.
-- [ ] Review remaining data handling, dependency advisories, race conditions, and crash-recovery edge cases.
+- [x] Review sensitive-file creation, atomic overwrite collisions, permission preservation, dependency advisories, concurrent writers, and interrupted writes; add regression coverage for the confirmed write-path defects.
+- [x] Re-run clean-install, dependency-tree, syntax, full runtime tests, and repository unit tests after the hardening changes.
+- [x] Document residual limits: portable Node path checks cannot eliminate every hostile-local-process TOCTOU race; directory fsync support varies by platform; concurrent whole-session writes are last-writer-wins, not merged.
 
 ## Stage 5 — Usability and packaging: partial
 - [x] Interactive and one-shot CLI.
