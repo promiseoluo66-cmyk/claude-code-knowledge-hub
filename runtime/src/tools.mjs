@@ -8,6 +8,19 @@ const execFileAsync = promisify(execFile);
 const ROOT = path.resolve(process.env.AGENT_WORKSPACE ?? process.cwd());
 const IGNORED_DIRS = new Set([".git", "node_modules", "dist", "build", ".next", "coverage"]);
 
+function isSensitiveWorkspaceFile(target) {
+  const relative = path.relative(ROOT, target).toLowerCase();
+  const segments = relative.split(path.sep);
+  const base = segments.at(-1) || "";
+  if (segments.some(segment => [".ssh", ".aws", ".azure", ".gnupg"].includes(segment))) return true;
+  if (base === ".env" || base.startsWith(".env.")) return true;
+  if ([".npmrc", ".pypirc", ".netrc", "credentials", "credentials.json", "secrets.json"].includes(base)) return true;
+  if (/^(id_rsa|id_dsa|id_ecdsa|id_ed25519)$/.test(base)) return true;
+  if (/\.(pem|key|p12|pfx|keystore)$/.test(base)) return true;
+  if (/^service-account.*\.json$/.test(base)) return true;
+  return false;
+}
+
 async function safePath(input, { allowMissing = false } = {}) {
   const candidate = path.resolve(ROOT, input || ".");
   if (candidate !== ROOT && !candidate.startsWith(ROOT + path.sep)) {
@@ -142,7 +155,12 @@ export async function executeTool(name, input, context = {}) {
   if (name === "read_file") {
     const target = await safePath(input.path);
     const stat = await fs.stat(target);
+    if (!stat.isFile()) throw new Error("Read target must be a regular file.");
     if (stat.size > 2 * 1024 * 1024) throw new Error("File exceeds the 2 MB read limit; use search_files or a smaller file.");
+    if (isSensitiveWorkspaceFile(target)) {
+      const approval = await requestApproval("READ SENSITIVE FILE " + path.relative(ROOT, target), context.approve);
+      if (!approval.approved) return approval;
+    }
     return await fs.readFile(target, "utf8");
   }
   if (name === "search_files") {
@@ -161,6 +179,7 @@ export async function executeTool(name, input, context = {}) {
         if (entry.isDirectory()) {
           if (!IGNORED_DIRS.has(entry.name)) await walk(full);
         } else if (entry.isFile()) {
+          if (isSensitiveWorkspaceFile(full)) continue;
           visited++;
           const stat = await fs.stat(full);
           if (stat.size > 1024 * 1024) continue;
