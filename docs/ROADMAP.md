@@ -52,6 +52,9 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Add atomic session persistence, restrictive file permissions, workspace-bound session validation, and quarantine of corrupt or mismatched session files.
 - [x] Test session save/restore, corrupt-file preservation, workspace mismatch recovery, invalid-message rejection, oversized-file quarantine, and message-count limits.
 - [x] Test concurrent session saves, orphaned temporary writes, damaged session directories, session-file symlinks, and symlinked parent directories.
+- [x] Verify six independent processes can concurrently replace one session without torn JSON snapshots or leftover temporary files; the documented conflict policy is atomic last-writer-wins (not message merging).
+- [x] Kill a session writer during temporary-file creation and verify the previous committed conversation remains readable.
+- [x] Sync the session file before rename and sync its parent directory after rename so file contents and the replacement directory entry are flushed where the platform supports directory fsync; unsupported Windows directory-sync errors are handled explicitly.
 - [x] Require approval before reading sensitive workspace files and exclude those files from text search; verify denied reads do not leak file contents into the model transcript.
 - [x] Add production dependency audit and complete dependency-tree verification to CI; latest audit reported zero vulnerabilities and dependency-tree verification passed.
 - [ ] Review remaining data handling, dependency advisories, race conditions, and crash-recovery edge cases.
