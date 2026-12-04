@@ -4,15 +4,22 @@ function send(message) {
   process.stdout.write(JSON.stringify(message) + "\n");
 }
 
-const tools = [{
-  name: "echo",
-  description: "Return the supplied text for integration testing.",
-  inputSchema: {
-    type: "object",
-    properties: { text: { type: "string" } },
-    required: ["text"]
+const tools = [
+  {
+    name: "echo",
+    description: "Return the supplied text for integration testing.",
+    inputSchema: {
+      type: "object",
+      properties: { text: { type: "string" } },
+      required: ["text"]
+    }
+  },
+  {
+    name: "hang",
+    description: "Intentionally never responds, for timeout recovery tests.",
+    inputSchema: { type: "object", properties: {}, required: [] }
   }
-}];
+];
 
 const input = readline.createInterface({ input: process.stdin });
 input.on("line", line => {
@@ -33,6 +40,7 @@ input.on("line", line => {
   } else if (request.method === "tools/list") {
     send({ jsonrpc: "2.0", id: request.id, result: { tools } });
   } else if (request.method === "tools/call") {
+    if (request.params?.name === "hang") continue;
     const text = String(request.params?.arguments?.text || "");
     send({
       jsonrpc: "2.0",
