@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -80,6 +80,32 @@ test("killing a writer during temporary-file creation preserves the last durable
     assert.deepEqual(restored.messages, [{ role: "user", content: "last durable snapshot" }]);
   } finally {
     child?.kill("SIGKILL");
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("session replacement fsyncs the parent directory after atomic rename", async () => {
+  const directory = await temporaryDirectory();
+  const sessionPath = path.join(directory, "session.json");
+  const originalOpen = fs.open;
+  let directorySyncedAfterRename = false;
+  const openSpy = mock.method(fs, "open", async function (...args) {
+    const handle = await originalOpen.apply(this, args);
+    if (args[0] === directory) {
+      const originalSync = handle.sync.bind(handle);
+      handle.sync = async () => {
+        const saved = JSON.parse(await fs.readFile(sessionPath, "utf8"));
+        directorySyncedAfterRename = saved.messages[0].content === "durable replacement";
+        return originalSync();
+      };
+    }
+    return handle;
+  });
+  try {
+    await saveSession(sessionPath, directory, [{ role: "user", content: "durable replacement" }]);
+    assert.equal(directorySyncedAfterRename, true, "the containing directory must be synced after rename");
+  } finally {
+    openSpy.mock.restore();
     await fs.rm(directory, { recursive: true, force: true });
   }
 });
