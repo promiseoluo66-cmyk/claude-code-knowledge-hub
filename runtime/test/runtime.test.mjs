@@ -728,3 +728,58 @@ test("MCP tool metadata and structured outputs enforce size limits", { timeout: 
     await fs.rm(agentDir, { recursive: true, force: true });
   }
 });
+
+
+test("main agent delegates a scoped worker task and collects its result for review", async () => {
+  const { runAgent } = await import("../src/agent.mjs");
+  const { createWorkerDelegation } = await import("../src/worker-delegation.mjs");
+  const previousKey = process.env.GONKA_API_KEY;
+  process.env.GONKA_API_KEY = "unit-test-key";
+  const requests = [];
+  const replies = [
+    {
+      content: [{ type: "tool_use", id: "worker-1", name: "worker_delegate", input: {
+        role: "research", prompt: "Inspect retry behavior", context: { target: "provider" }
+      } }],
+      stop_reason: "tool_use"
+    },
+    {
+      content: [{ type: "tool_use", id: "worker-2", name: "worker_wait", input: { taskId: "replace-me" } }],
+      stop_reason: "tool_use"
+    },
+    {
+      content: [{ type: "text", text: "The worker completed; I reviewed its findings." }],
+      stop_reason: "end_turn"
+    }
+  ];
+  let taskId;
+  const delegation = createWorkerDelegation({
+    executor: async ({ task, context, permissions }) => {
+      assert.equal(task.role, "research");
+      assert.equal(context.target, "provider");
+      assert.deepEqual(permissions, ["workspace_read"]);
+      return { findings: ["retry uses bounded attempts"] };
+    }
+  });
+  const fetchImpl = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    requests.push(body);
+    const next = replies.shift();
+    if (next.content[0].name === "worker_wait") next.content[0].input.taskId = taskId;
+    if (next.content[0].name === "worker_delegate") {
+      const result = await delegation.executeTool("worker_delegate", next.content[0].input);
+      taskId = result.id;
+    }
+    return new Response(JSON.stringify(next), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    const result = await runAgent({ prompt: "Delegate research and review it", fetchImpl, workerDelegation: delegation });
+    assert.equal(result.text, "The worker completed; I reviewed its findings.");
+    assert.ok(requests[0].tools.some(tool => tool.name === "worker_delegate"));
+    assert.equal(requests[1].messages.at(-1).content[0].type, "tool_result");
+    assert.match(requests[1].messages.at(-1).content[0].content, /retry uses bounded attempts/);
+  } finally {
+    if (previousKey === undefined) delete process.env.GONKA_API_KEY;
+    else process.env.GONKA_API_KEY = previousKey;
+  }
+});
