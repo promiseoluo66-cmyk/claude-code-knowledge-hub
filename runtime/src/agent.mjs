@@ -5,70 +5,115 @@ async function readMessagesResponse(response, onText) {
   if (!contentType.includes("text/event-stream")) {
     const payload = await response.json().catch(() => ({}));
     if (Array.isArray(payload.content)) {
-      for (const block of payload.content) if (block.type === "text") onText(block.text);
+      for (const block of payload.content) if (block.type === "text" && typeof block.text === "string") onText(block.text);
     }
     return payload;
   }
   if (!response.body) throw new Error("Streaming response did not include a readable body.");
+
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+  const MAX_EVENT_CHARS = 1024 * 1024;
+  const MAX_TOOL_INPUT_CHARS = 1024 * 1024;
   let buffer = "";
   const blocks = new Map();
+  const stoppedBlocks = new Set();
   let stopReason = null;
   let providerError = null;
+  let messageStopped = false;
 
   function handleEvent(raw) {
-    if (!raw.trim()) return;
+    if (!raw.trim() || raw.startsWith(":")) return;
     const dataLines = raw.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart());
     if (!dataLines.length) return;
     const data = dataLines.join("\n");
-    if (data === "[DONE]") return;
+    if (data === "[DONE]") {
+      messageStopped = true;
+      return;
+    }
     let event;
-    try { event = JSON.parse(data); } catch { return; }
+    try { event = JSON.parse(data); }
+    catch { throw new Error("Gonka returned malformed server-sent event JSON."); }
+    if (!event || typeof event !== "object" || Array.isArray(event)) {
+      throw new Error("Gonka returned an invalid streaming event.");
+    }
     if (event.type === "error") {
       providerError = event.error?.message || "Gonka streaming request failed.";
       return;
     }
     if (event.type === "content_block_start") {
-      const block = { ...(event.content_block || {}) };
-      if (block.type === "tool_use") block.input = {};
-      blocks.set(event.index, { block, partialJson: "" });
+      if (!Number.isInteger(event.index) || event.index < 0 || blocks.has(event.index)) {
+        throw new Error("Gonka returned an invalid or duplicate content block index.");
+      }
+      const block = event.content_block && typeof event.content_block === "object" && !Array.isArray(event.content_block)
+        ? { ...event.content_block }
+        : {};
+      if (block.type === "tool_use") {
+        block.input = {};
+        blocks.set(event.index, { block, partialJson: "" });
+      } else {
+        blocks.set(event.index, { block, partialJson: "" });
+      }
     } else if (event.type === "content_block_delta") {
       const entry = blocks.get(event.index);
-      if (!entry) return;
+      if (!entry || stoppedBlocks.has(event.index)) throw new Error("Gonka returned a delta for an unknown or completed content block.");
       if (event.delta?.type === "text_delta") {
+        if (typeof event.delta.text !== "string") throw new Error("Gonka returned an invalid text delta.");
         entry.block.text = (entry.block.text || "") + event.delta.text;
         onText(event.delta.text);
       } else if (event.delta?.type === "input_json_delta") {
-        entry.partialJson += event.delta.partial_json || "";
+        if (typeof event.delta.partial_json !== "string") throw new Error("Gonka returned an invalid tool-input delta.");
+        entry.partialJson += event.delta.partial_json;
+        if (entry.partialJson.length > MAX_TOOL_INPUT_CHARS) throw new Error("Gonka streamed tool input exceeded the 1 MB safety limit.");
       }
     } else if (event.type === "content_block_stop") {
       const entry = blocks.get(event.index);
-      if (entry?.block.type === "tool_use" && entry.partialJson) {
-        try { entry.block.input = JSON.parse(entry.partialJson); }
-        catch { providerError = "Gonka returned malformed streamed tool input."; }
+      if (!entry || stoppedBlocks.has(event.index)) throw new Error("Gonka returned an invalid content block stop event.");
+      if (entry.block.type === "tool_use") {
+        try {
+          entry.block.input = entry.partialJson ? JSON.parse(entry.partialJson) : {};
+        } catch {
+          throw new Error("Gonka returned malformed streamed tool input.");
+        }
+        if (!entry.block.input || typeof entry.block.input !== "object" || Array.isArray(entry.block.input)) {
+          throw new Error("Gonka returned tool input that was not a JSON object.");
+        }
       }
+      stoppedBlocks.add(event.index);
     } else if (event.type === "message_delta") {
       stopReason = event.delta?.stop_reason || stopReason;
+    } else if (event.type === "message_stop") {
+      messageStopped = true;
     }
   }
 
-  while (true) {
-    const { value, done } = await reader.read();
-    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
-    let boundary;
-    while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
-      const raw = buffer.slice(0, boundary.index);
-      buffer = buffer.slice(boundary.index + boundary[0].length);
-      handleEvent(raw);
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+      if (buffer.length > MAX_EVENT_CHARS) throw new Error("Gonka streaming event exceeded the 1 MB safety limit.");
+      let boundary;
+      while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
+        const raw = buffer.slice(0, boundary.index);
+        buffer = buffer.slice(boundary.index + boundary[0].length);
+        handleEvent(raw);
+      }
+      if (done) break;
     }
-    if (done) break;
+    if (buffer.trim()) handleEvent(buffer);
+    if (providerError) throw new Error(providerError);
+    if (!messageStopped) throw new Error("Gonka streaming response was interrupted before message_stop; partial tool calls were discarded.");
+    for (const [index, entry] of blocks) {
+      if (!stoppedBlocks.has(index)) throw new Error("Gonka streaming response ended with an incomplete content block; partial tool calls were discarded.");
+      if (entry.block.type === "tool_use" && (!entry.block.id || typeof entry.block.name !== "string")) {
+        throw new Error("Gonka returned an incomplete tool call.");
+      }
+    }
+    return { content: [...blocks.values()].map(entry => entry.block), stop_reason: stopReason };
+  } finally {
+    try { reader.releaseLock(); } catch {}
   }
-  if (buffer.trim()) handleEvent(buffer);
-  if (providerError) throw new Error(providerError);
-  return { content: [...blocks.values()].map(entry => entry.block), stop_reason: stopReason };
 }
-
 const DEFAULT_BASE_URL = "https://api.gonkarouter.io";
 const DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4-Flash-0731";
 
