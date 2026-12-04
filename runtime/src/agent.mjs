@@ -185,7 +185,11 @@ export async function runAgent({ prompt, messages: priorMessages, onText = () =>
           try {
             result = block.name.startsWith("mcp__")
               ? await mcpManager.executeTool(block.name, block.input ?? {})
-              : await executeTool(block.name, block.input ?? {}, { approve });
+              : block.name.startsWith("worker_")
+                ? workerDelegation
+                  ? await workerDelegation.executeTool(block.name, block.input ?? {})
+                  : { error: "Worker delegation is not configured by the host application." }
+                : await executeTool(block.name, block.input ?? {}, { approve });
           } catch (error) {
             result = { error: error.message };
           }
