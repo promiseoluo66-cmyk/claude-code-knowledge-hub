@@ -18,12 +18,17 @@ export async function requestWithRetry({
     throw new Error("Provider retry count must be between 0 and 5.");
   }
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1) throw new Error("Provider timeout must be positive.");
+  const callerSignal = options?.signal;
   let lastError;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (callerSignal?.aborted) throw callerSignal.reason || new DOMException("The operation was aborted.", "AbortError");
     let response;
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal = callerSignal ? AbortSignal.any([callerSignal, timeoutSignal]) : timeoutSignal;
     try {
-      response = await fetchImpl(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+      response = await fetchImpl(url, { ...options, signal });
     } catch (error) {
+      if (callerSignal?.aborted) throw callerSignal.reason || error;
       lastError = error;
       if (attempt === maxRetries) {
         throw new Error("Provider request failed after " + (attempt + 1) + " attempt(s): " + (error?.name === "TimeoutError" || error?.name === "AbortError" ? "request timed out" : error.message));
