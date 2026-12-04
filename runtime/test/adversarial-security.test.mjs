@@ -68,3 +68,36 @@ test("command safety leaves inspection commands available for explicit approval"
     assert.equal(isDangerousCommand(command), false, command);
   }
 });
+
+test("sensitive workspace files require approval and are excluded from text search", async () => {
+  const workspace = path.join(process.cwd(), "test", ".adversarial-security-workspace", "sensitive-files");
+  const envPath = path.join(workspace, ".env");
+  const keyPath = path.join(workspace, "private.pem");
+  await fs.rm(workspace, { recursive: true, force: true });
+  await fs.mkdir(workspace, { recursive: true });
+  try {
+    await fs.writeFile(envPath, "SERVICE_TOKEN=do-not-disclose");
+    await fs.writeFile(keyPath, "PRIVATE KEY MATERIAL");
+    const envRelative = path.relative(process.cwd(), envPath);
+    const denied = await executeTool("read_file", { path: envRelative }, {
+      approve: async operation => {
+        assert.match(operation, /READ SENSITIVE FILE/);
+        return { approved: false, reason: "denied in adversarial test" };
+      }
+    });
+    assert.equal(denied.approved, false);
+    assert.equal(denied.reason, "denied in adversarial test");
+    const approved = await executeTool("read_file", { path: envRelative }, {
+      approve: async () => ({ approved: true })
+    });
+    assert.equal(approved, "SERVICE_TOKEN=do-not-disclose");
+    const search = await executeTool("search_files", {
+      query: "do-not-disclose",
+      path: path.relative(process.cwd(), workspace)
+    });
+    assert.deepEqual(search.results, []);
+    assert.equal(search.filesVisited, 0);
+  } finally {
+    await fs.rm(workspace, { recursive: true, force: true });
+  }
+});
