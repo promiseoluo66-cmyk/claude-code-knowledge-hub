@@ -8,14 +8,22 @@ function cloneContext(context) {
   if (!source || typeof source !== "object" || Array.isArray(source)) {
     throw new TypeError("Worker context must be a JSON-serializable object.");
   }
-  let encoded;
-  try {
-    encoded = JSON.stringify(source);
-    if (encoded === undefined) throw new Error("not JSON data");
-    return JSON.parse(encoded);
-  } catch {
-    throw new TypeError("Worker context must be JSON-serializable.");
+  const seen = new WeakSet();
+  function validate(value) {
+    if (value === null || ["string", "boolean"].includes(typeof value)) return;
+    if (typeof value === "number" && Number.isFinite(value)) return;
+    if (typeof value !== "object") throw new TypeError("Worker context must be JSON-serializable.");
+    if (seen.has(value)) throw new TypeError("Worker context must not contain circular references.");
+    const prototype = Object.getPrototypeOf(value);
+    if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError("Worker context must contain only plain objects and arrays.");
+    }
+    seen.add(value);
+    for (const item of Array.isArray(value) ? value : Object.values(value)) validate(item);
+    seen.delete(value);
   }
+  validate(source);
+  return JSON.parse(JSON.stringify(source));
 }
 
 function snapshot(task) {
