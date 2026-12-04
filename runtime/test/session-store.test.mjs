@@ -78,3 +78,42 @@ test("session store rejects invalid message structures without replacing prior d
     await fs.rm(directory, { recursive: true, force: true });
   }
 });
+
+test("oversized session files are quarantined without loading their contents", async () => {
+  const directory = await temporaryDirectory();
+  const sessionPath = path.join(directory, "session.json");
+  const oversized = "x".repeat(10 * 1024 * 1024 + 1);
+  try {
+    await fs.writeFile(sessionPath, oversized);
+    const restored = await loadSession(sessionPath, directory);
+    assert.equal(restored.recovered, true);
+    assert.deepEqual(restored.messages, []);
+    assert.match(restored.warning, /10 MB safety limit/);
+    assert.ok(restored.preservedPath);
+    assert.equal((await fs.stat(restored.preservedPath)).size, Buffer.byteLength(oversized));
+    await assert.rejects(
+      () => saveSession(sessionPath, directory, [{ role: "user", content: oversized }]),
+      /larger than the 10 MB safety limit/
+    );
+    assert.equal((await fs.stat(restored.preservedPath)).size, Buffer.byteLength(oversized));
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("sessions with excessive message counts are quarantined", async () => {
+  const directory = await temporaryDirectory();
+  const sessionPath = path.join(directory, "session.json");
+  try {
+    await fs.writeFile(sessionPath, JSON.stringify({
+      workspace: directory,
+      messages: Array.from({ length: 5001 }, () => ({ role: "user", content: "x" }))
+    }));
+    const restored = await loadSession(sessionPath, directory);
+    assert.equal(restored.recovered, true);
+    assert.deepEqual(restored.messages, []);
+    assert.ok(restored.preservedPath);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
