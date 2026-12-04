@@ -227,6 +227,9 @@ export async function executeTool(name, input, context = {}) {
       throw new Error("Shell interpreters are disabled. Run a specific executable with explicit arguments.");
     }
     const commandLine = [input.command, ...input.args].join(" ");
+    // Enforce the denylist before consulting any approval callback. A caller-provided
+    // callback is an approval mechanism, not permission to override hard safety blocks.
+    if (isDangerousCommand(commandLine)) throw new Error("Command blocked by the safety policy.");
     const approval = await requestApproval(commandLine, context.approve);
     if (!approval.approved) return approval;
     const result = await execFileAsync(input.command, input.args, { cwd: ROOT, timeout: 120000, maxBuffer: 2 * 1024 * 1024, windowsHide: true });
