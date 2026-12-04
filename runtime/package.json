@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/cli.mjs",
     "test": "node --test",
-    "check": "node --check src/agent.mjs && node --check src/mcp.mjs && node --check src/tools.mjs && node --check src/permissions.mjs && node --check src/cli.mjs && node --check src/context.mjs && node --check src/provider.mjs && node --check src/session-store.mjs && node --check src/settings.mjs",
+    "check": "node --check src/agent.mjs && node --check src/mcp.mjs && node --check src/tools.mjs && node --check src/permissions.mjs && node --check src/cli.mjs && node --check src/context.mjs && node --check src/provider.mjs && node --check src/session-store.mjs && node --check src/settings.mjs && node --check src/worker-manager.mjs",
     "audit": "npm audit --omit=dev --audit-level=high"
   },
   "dependencies": {
