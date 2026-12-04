@@ -172,3 +172,14 @@ export function applySettingsToEnvironment(settings, environment = process.env) 
   }
   return safe;
 }
+
+export function settingsFromEnvironment(environment = process.env) {
+  return normalizeSettings({
+    model: environment.ANTHROPIC_MODEL,
+    baseUrl: environment.ANTHROPIC_BASE_URL,
+    contextBudget: environment.AGENT_CONTEXT_BUDGET === undefined ? undefined : Number(environment.AGENT_CONTEXT_BUDGET),
+    maxTokens: environment.AGENT_MAX_TOKENS === undefined ? undefined : Number(environment.AGENT_MAX_TOKENS),
+    requestTimeoutMs: environment.AGENT_REQUEST_TIMEOUT_MS === undefined ? undefined : Number(environment.AGENT_REQUEST_TIMEOUT_MS),
+    providerRetries: environment.AGENT_PROVIDER_RETRIES === undefined ? undefined : Number(environment.AGENT_PROVIDER_RETRIES)
+  });
+}
