@@ -4,7 +4,7 @@ import { stdin, stdout } from "node:process";
 const DENIED = new Set(["rm", "rmdir", "del", "format", "shutdown", "reboot", "mkfs", "dd", "diskpart", "diskutil", "sudo", "su"]);
 
 export function isDangerousCommand(command) {
-  const normalized = command.trim().replace(/\\/g, "/").replace(/\\s+/g, " ").toLowerCase();
+  const normalized = command.trim().replace(/\\/g, "/").replace(/\s+/g, " ").toLowerCase();
   const tokens = normalized.split(" ").filter(Boolean);
   const executable = tokens[0]?.split("/").pop() ?? "";
 
