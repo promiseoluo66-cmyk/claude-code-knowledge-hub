@@ -268,7 +268,7 @@ test("connects to a local MCP stdio server and calls its tools with approval", {
         return { approved: true };
       }
     });
-    assert.equal(manager.toolDefinitions.length, 1);
+    assert.equal(manager.toolDefinitions.length, 2);
     assert.equal(manager.toolDefinitions[0].name, "mcp__test-server__echo");
     const result = await manager.executeTool("mcp__test-server__echo", { text: "hello" });
     assert.equal(result.content, "echo:hello");
