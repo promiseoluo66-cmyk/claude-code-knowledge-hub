@@ -41,10 +41,10 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] CI syntax checks and regression tests.
 - [x] Add MCP timeout recovery and mocked full coding-task regression tests.
 - [x] Add adversarial fixtures for untrusted workspace instructions and symlink path escape attempts.
-- [ ] Add MCP-output injection fixtures and remaining timeout edge cases.
+- [x] Add hostile MCP tool-description and tool-result prompt-injection fixtures; label MCP metadata/results as untrusted and verify mocked agent requests preserve the trust boundary.\n- [x] Bound MCP tool descriptions, input schemas, text results, and structured results; test oversized payload rejection/truncation.\n- [ ] Add remaining provider/MCP timeout edge cases.
 - [x] Add atomic session persistence, restrictive file permissions, workspace-bound session validation, and quarantine of corrupt or mismatched session files.
 - [x] Test session save/restore, corrupt-file preservation, workspace mismatch recovery, invalid-message rejection, oversized-file quarantine, and message-count limits.
-- [ ] Review broader data handling, dependency risk, concurrent session writes, symlinked session directories, and crash-recovery edge cases.
+- [x] Test concurrent session saves, orphaned temporary writes, damaged session directories, session-file symlinks, and symlinked parent directories.\n- [x] Add production dependency audit and complete dependency-tree verification to CI.\n- [ ] Review remaining data handling, dependency advisories, race conditions, and crash-recovery edge cases.
 
 ## Stage 5 — Usability and packaging: partial
 - [x] Interactive and one-shot CLI.
