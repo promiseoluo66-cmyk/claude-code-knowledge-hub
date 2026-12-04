@@ -46,7 +46,7 @@ test("settings store writes owner-only data and restores validated settings", as
     await writeSettings(target, { model: "test-model", providerRetries: 1 });
     const stat = await fs.stat(target);
     assert.equal(stat.mode & 0o777, 0o600);
-    assert.equal(await readSettings(target), normalizeSettings({ model: "test-model", providerRetries: 1 }));
+    assert.deepEqual(await readSettings(target), normalizeSettings({ model: "test-model", providerRetries: 1 }));
     assert.deepEqual((await fs.readdir(directory)).filter(name => name.endsWith(".tmp")), []);
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
