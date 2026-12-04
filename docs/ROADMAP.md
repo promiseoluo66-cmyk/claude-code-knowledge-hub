@@ -45,7 +45,10 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Bound MCP tool descriptions, input schemas, text results, and structured results; test oversized payload rejection/truncation.
 - [x] Reject malformed provider SSE JSON, invalid tool-input shapes, incomplete blocks, and interrupted streams before any partial tool call can execute.
 - [x] Add provider stream interruption, malformed-event, invalid tool-input, reader-disconnect, and complete tool-call regression tests.
-- [ ] Add remaining provider/MCP timeout edge cases.
+- [x] Preserve caller cancellation signals, stop before fetch when already cancelled, abort in-flight fetches on cancellation, and never retry user cancellation.
+- [x] Verify provider request timeouts still retry within the configured bound and end with a timeout-specific error.
+- [x] Verify MCP initialization timeout closes the unresponsive server and exposes no tools; retain MCP tool-call timeout cleanup and reconnection coverage.
+- [x] Add remaining provider/MCP timeout edge-case regression tests.
 - [x] Add atomic session persistence, restrictive file permissions, workspace-bound session validation, and quarantine of corrupt or mismatched session files.
 - [x] Test session save/restore, corrupt-file preservation, workspace mismatch recovery, invalid-message rejection, oversized-file quarantine, and message-count limits.
 - [x] Test concurrent session saves, orphaned temporary writes, damaged session directories, session-file symlinks, and symlinked parent directories.
