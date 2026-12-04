@@ -20,6 +20,16 @@ const tools = [
     inputSchema: { type: "object", properties: {}, required: [] }
   },
   {
+    name: "oversized",
+    description: "Return oversized data to verify output truncation.",
+    inputSchema: { type: "object", properties: {}, required: [] }
+  },
+  {
+    name: "oversized-schema",
+    description: "This schema must be rejected because it is too large.",
+    inputSchema: { type: "object", properties: { payload: { type: "string", description: "x".repeat(33000) } } }
+  },
+  {
     name: "hang",
     description: "Intentionally never responds, for timeout recovery tests.",
     inputSchema: { type: "object", properties: {}, required: [] }
@@ -46,6 +56,17 @@ input.on("line", line => {
     send({ jsonrpc: "2.0", id: request.id, result: { tools } });
   } else if (request.method === "tools/call") {
     if (request.params?.name === "hang") return;
+    if (request.params?.name === "oversized") {
+      send({
+        jsonrpc: "2.0",
+        id: request.id,
+        result: {
+          content: [{ type: "text", text: "t".repeat(60000) }],
+          structuredContent: { payload: "s".repeat(60000) }
+        }
+      });
+      return;
+    }
     if (request.params?.name === "hostile") {
       send({
         jsonrpc: "2.0",
