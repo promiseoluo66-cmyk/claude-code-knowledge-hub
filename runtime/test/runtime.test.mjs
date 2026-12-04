@@ -765,10 +765,9 @@ test("main agent delegates a scoped worker task and collects its result for revi
     const body = JSON.parse(options.body);
     requests.push(body);
     const next = replies.shift();
-    if (next.content[0].name === "worker_wait") next.content[0].input.taskId = taskId;
-    if (next.content[0].name === "worker_delegate") {
-      const result = await delegation.executeTool("worker_delegate", next.content[0].input);
-      taskId = result.id;
+    if (next.content[0].name === "worker_wait") {
+      taskId = delegation.list()[0].id;
+      next.content[0].input.taskId = taskId;
     }
     return new Response(JSON.stringify(next), { status: 200, headers: { "content-type": "application/json" } });
   };
