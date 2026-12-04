@@ -26,8 +26,7 @@ test("run_command rejects blocked operations before a permissive approval callba
 });
 
 test("run_command still requires approval for an ordinary executable", async () => {
-  await assert.rejects(
-    executeTool("run_command", { command: "node", args: ["--version"] }, {}),
-    /approval is required/i
-  );
+  const result = await executeTool("run_command", { command: "node", args: ["--version"] }, {});
+  assert.equal(result.approved, false);
+  assert.match(result.reason, /approval is required/i);
 });
