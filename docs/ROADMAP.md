@@ -41,7 +41,9 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] CI syntax checks and regression tests.
 - [x] Add MCP timeout recovery and mocked full coding-task regression tests.
 - [x] Add adversarial fixtures for untrusted workspace instructions, symlink path escape attempts, and sensitive-file read/search protections.
-- [x] Add hostile MCP tool-description and tool-result prompt-injection fixtures; label MCP metadata/results as untrusted and verify mocked agent requests preserve the trust boundary.\n- [x] Bound MCP tool descriptions, input schemas, text results, and structured results; test oversized payload rejection/truncation.\n- [ ] Add remaining provider/MCP timeout edge cases.
+- [x] Add hostile MCP tool-description and tool-result prompt-injection fixtures; label MCP metadata/results as untrusted and verify mocked agent requests preserve the trust boundary.\n- [x] Bound MCP tool descriptions, input schemas, text results, and structured results; test oversized payload rejection/truncation.
+- [x] Reject malformed provider SSE JSON, invalid tool-input shapes, incomplete blocks, and interrupted streams before any partial tool call can execute.\n- [x] Add provider stream interruption, malformed-event, invalid tool-input, reader-disconnect, and complete tool-call regression tests.
+- [ ] Add remaining provider/MCP timeout edge cases.
 - [x] Add atomic session persistence, restrictive file permissions, workspace-bound session validation, and quarantine of corrupt or mismatched session files.
 - [x] Test session save/restore, corrupt-file preservation, workspace mismatch recovery, invalid-message rejection, oversized-file quarantine, and message-count limits.
 - [x] Test concurrent session saves, orphaned temporary writes, damaged session directories, session-file symlinks, and symlinked parent directories.
