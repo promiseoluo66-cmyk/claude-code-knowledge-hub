@@ -31,25 +31,27 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Hard-block dangerous commands before custom approval callbacks; tests cover Git global-option and CLI-flag bypasses.
 - [x] Individual executable runner; shell interpreters and dangerous commands blocked.
 - [x] Approval-gated local MCP stdio integration, tool calls, timeouts and cleanup.
-- [ ] Expand command allowlisting, audit records and MCP process lifecycle tests.
+- [ ] Expand command allowlisting and audit records.
+- [x] Test MCP timeout shutdown, stale-connection rejection, and fresh-manager reconnection.
 
 ## Stage 4 — Reliability and security: in progress
 - [x] Bounded retry for transient provider HTTP/network failures.
 - [x] Provider request timeout configuration.
 - [x] Tests for retry success, permanent errors and exhausted retries.
 - [x] CI syntax checks and regression tests.
-- [ ] Add robust end-to-end error-recovery tests, prompt-injection fixtures and timeout edge cases.
+- [x] Add MCP timeout recovery and mocked full coding-task regression tests.
+- [ ] Add broader prompt-injection fixtures and remaining timeout edge cases.
 - [ ] Review data handling, dependency risk and session recovery on interrupted writes.
 
 ## Stage 5 — Usability and packaging: partial
 - [x] Interactive and one-shot CLI.
 - [x] Phone-readable README, setup commands and session controls.
-- [ ] Verify installation/setup from a clean environment.
+- [x] Verify clean dependency installation with `npm ci --ignore-scripts` in CI and run syntax checks.
 - [ ] Decide whether a phone-friendly hosted interface is needed; do not deploy without approval.
 - [ ] Add safe settings export/import if it remains useful.
 
 ## Definition of a usable first release
-The MVP is ready when clean setup succeeds, the mocked and security regression suites pass, the runtime completes a real user-approved task against the configured provider, and the limitations are clearly documented. A hosted UI, unrestricted computer use, automatic external actions, and deployment are not part of this release unless separately approved.
+The MVP is ready when clean setup succeeds, the mocked and security regression suites pass, the runtime completes a real user-approved task against the configured provider, and the limitations are clearly documented. Clean setup and mocked end-to-end coding-task checks now pass; live provider verification remains pending explicit user approval. A hosted UI, unrestricted computer use, automatic external actions, and deployment are not part of this release unless separately approved.
 
 ## Non-goals unless explicitly approved
 - Unrestricted computer use.
