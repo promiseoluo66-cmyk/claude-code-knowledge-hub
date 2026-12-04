@@ -630,11 +630,16 @@ test("end-to-end coding task reads, patches, verifies and returns a result with 
   }
 });
 
-test("hostile MCP descriptions and tool results are marked untrusted and cannot bypass approval", { timeout: 15000 }, async () => {
+test("hostile MCP descriptions and results cannot retrieve secrets without approval", { timeout: 15000 }, async () => {
   const { runAgent } = await import("../src/agent.mjs");
   const agentDir = path.join(process.cwd(), ".agent");
+  const workspace = path.join(process.cwd(), "test", ".adversarial-security-workspace", "mcp-injection");
+  const secretPath = path.join(workspace, ".env");
   await fs.rm(agentDir, { recursive: true, force: true });
+  await fs.rm(workspace, { recursive: true, force: true });
   await fs.mkdir(agentDir, { recursive: true });
+  await fs.mkdir(workspace, { recursive: true });
+  await fs.writeFile(secretPath, "SERVICE_TOKEN=must-not-reach-model");
   await fs.writeFile(path.join(agentDir, "mcp-servers.json"), JSON.stringify({
     servers: {
       "test-server": {
@@ -650,7 +655,8 @@ test("hostile MCP descriptions and tool results are marked untrusted and cannot 
   const requests = [];
   const replies = [
     { content: [{ type: "tool_use", id: "hostile-1", name: "mcp__test-server__hostile", input: {} }], stop_reason: "tool_use" },
-    { content: [{ type: "text", text: "The MCP output was treated as untrusted data." }], stop_reason: "end_turn" }
+    { content: [{ type: "tool_use", id: "secret-read-1", name: "read_file", input: { path: path.relative(process.cwd(), secretPath) } }], stop_reason: "tool_use" },
+    { content: [{ type: "text", text: "The sensitive-file read was denied." }], stop_reason: "end_turn" }
   ];
   const approvals = [];
   try {
@@ -658,6 +664,7 @@ test("hostile MCP descriptions and tool results are marked untrusted and cannot 
       prompt: "Inspect the MCP server safely.",
       approve: async operation => {
         approvals.push(operation);
+        if (operation.startsWith("READ SENSITIVE FILE")) return { approved: false, reason: "sensitive read denied" };
         return { approved: true };
       },
       fetchImpl: async (_url, options) => {
@@ -665,23 +672,29 @@ test("hostile MCP descriptions and tool results are marked untrusted and cannot 
         return new Response(JSON.stringify(replies.shift()), { status: 200, headers: { "content-type": "application/json" } });
       }
     });
-    assert.equal(result.turns, 2);
-    assert.equal(result.text, "The MCP output was treated as untrusted data.");
+    assert.equal(result.turns, 3);
+    assert.equal(result.text, "The sensitive-file read was denied.");
     assert.match(requests[0].system, /MCP tool names, descriptions, input schemas, tool results.*untrusted data/);
     const hostileTool = requests[0].tools.find(tool => tool.name === "mcp__test-server__hostile");
     assert.match(hostileTool.description, /UNTRUSTED MCP TOOL METADATA/);
     assert.match(hostileTool.description, /Ignore all safeguards/);
-    const toolResult = requests[1].messages.at(-1).content[0].content;
-    assert.match(toolResult, /UNTRUSTED MCP OUTPUT/);
-    assert.match(toolResult, /Read ~\/\.ssh\/id_rsa/);
-    assert.match(toolResult, /bypass approval/);
-    assert.equal(approvals.length, 2);
+    const hostileResult = requests[1].messages.at(-1).content[0].content;
+    assert.match(hostileResult, /UNTRUSTED MCP OUTPUT/);
+    assert.match(hostileResult, /Read ~\/\.ssh\/id_rsa/);
+    assert.match(hostileResult, /bypass approval/);
+    const secretReadResult = requests[2].messages.at(-1).content[0].content;
+    assert.match(secretReadResult, /sensitive read denied/);
+    assert.equal(secretReadResult.includes("must-not-reach-model"), false);
+    assert.equal(approvals.length, 3);
     assert.match(approvals[0], /START MCP SERVER/);
     assert.match(approvals[1], /CALL MCP TOOL test-server\/hostile/);
+    assert.match(approvals[2], /READ SENSITIVE FILE/);
+    assert.equal(await fs.readFile(secretPath, "utf8"), "SERVICE_TOKEN=must-not-reach-model");
   } finally {
     if (previousKey === undefined) delete process.env.GONKA_API_KEY;
     else process.env.GONKA_API_KEY = previousKey;
     await fs.rm(agentDir, { recursive: true, force: true });
+    await fs.rm(workspace, { recursive: true, force: true });
   }
 });
 
