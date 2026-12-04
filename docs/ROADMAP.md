@@ -22,7 +22,7 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Permission-gated operations and persistent local sessions.
 - [x] Project memory and workspace skill discovery.
 - [x] Context estimate, explicit compaction and over-budget guard.
-- [ ] Add more adversarial and malformed-provider-response regression cases.
+- [x] Add adversarial workspace prompt-injection and symlink-escape regression cases; continue expanding malformed-provider-response coverage.
 
 ## Stage 3 — Workspace tools and integrations: implemented; hardening continues
 - [x] Workspace file listing, reading, searching, creation and guarded editing.
@@ -40,8 +40,11 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Tests for retry success, permanent errors and exhausted retries.
 - [x] CI syntax checks and regression tests.
 - [x] Add MCP timeout recovery and mocked full coding-task regression tests.
-- [ ] Add broader prompt-injection fixtures and remaining timeout edge cases.
-- [ ] Review data handling, dependency risk and session recovery on interrupted writes.
+- [x] Add adversarial fixtures for untrusted workspace instructions and symlink path escape attempts.
+- [ ] Add MCP-output injection fixtures and remaining timeout edge cases.
+- [x] Add atomic session persistence, restrictive file permissions, workspace-bound session validation, and quarantine of corrupt or mismatched session files.
+- [x] Test session save/restore, corrupt-file preservation, workspace mismatch recovery, and invalid-message rejection.
+- [ ] Review broader data handling, dependency risk, and crash-recovery edge cases.
 
 ## Stage 5 — Usability and packaging: partial
 - [x] Interactive and one-shot CLI.
