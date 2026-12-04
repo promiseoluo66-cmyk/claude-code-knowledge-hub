@@ -491,3 +491,48 @@ test("provider retries temporary network errors with a bounded attempt count", a
   }), /failed after 2 attempt/);
   assert.equal(attempts, 2);
 });
+
+test("agent retries a transient provider status before parsing the response", async () => {
+  const { runAgent } = await import("../src/agent.mjs");
+  const previousKey = process.env.GONKA_API_KEY;
+  process.env.GONKA_API_KEY = "unit-test-key";
+  let attempts = 0;
+  try {
+    const result = await runAgent({
+      prompt: "Confirm provider retry",
+      fetchImpl: async () => {
+        attempts++;
+        if (attempts === 1) return new Response("rate limited", { status: 429, headers: { "retry-after": "0" } });
+        return new Response(JSON.stringify({ content: [{ type: "text", text: "Recovered." }], stop_reason: "end_turn" }), { status: 200 });
+      }
+    });
+    assert.equal(attempts, 2);
+    assert.equal(result.text, "Recovered.");
+  } finally {
+    if (previousKey === undefined) delete process.env.GONKA_API_KEY;
+    else process.env.GONKA_API_KEY = previousKey;
+  }
+});
+
+test("agent reports malformed streamed tool JSON instead of executing it", async () => {
+  const { runAgent } = await import("../src/agent.mjs");
+  const previousKey = process.env.GONKA_API_KEY;
+  process.env.GONKA_API_KEY = "unit-test-key";
+  const events = [
+    { type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "bad-tool", name: "list_files", input: {} } },
+    { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: "{not-json" } },
+    { type: "content_block_stop", index: 0 },
+    { type: "message_delta", delta: { stop_reason: "tool_use" } },
+    { type: "message_stop" }
+  ];
+  const sse = events.map(event => "data: " + JSON.stringify(event) + "\n\n").join("");
+  try {
+    await assert.rejects(() => runAgent({
+      prompt: "Use a tool",
+      fetchImpl: async () => new Response(sse, { status: 200, headers: { "content-type": "text/event-stream" } })
+    }), /malformed streamed tool input/);
+  } finally {
+    if (previousKey === undefined) delete process.env.GONKA_API_KEY;
+    else process.env.GONKA_API_KEY = previousKey;
+  }
+});
