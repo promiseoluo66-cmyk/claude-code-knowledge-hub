@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { executeTool } from "../src/tools.mjs";
+import { isDangerousCommand } from "../src/permissions.mjs";
 
 test("run_command rejects blocked operations before a permissive approval callback", async () => {
   const approvals = [];
@@ -29,4 +30,34 @@ test("run_command still requires approval for an ordinary executable", async () 
   const result = await executeTool("run_command", { command: "node", args: ["--version"] }, {});
   assert.equal(result.approved, false);
   assert.match(result.reason, /approval is required/i);
+});
+
+test("hard command denylist handles global CLI options and deployment flags", () => {
+  const blocked = [
+    "git -C project push origin main",
+    "git --git-dir=/tmp/repo -c core.sshCommand=ssh push",
+    "git reset --hard HEAD",
+    "git clean -fd",
+    "git checkout -- tracked.txt",
+    "npm --workspace app publish",
+    "wrangler --config worker.toml deploy",
+    "docker --context remote push image",
+    "gh --repo owner/repo release create v1"
+  ];
+  for (const command of blocked) {
+    assert.equal(isDangerousCommand(command), true, command);
+  }
+});
+
+test("hard command denylist does not block harmless inspection commands", () => {
+  const allowed = [
+    "git -C project status --short",
+    "npm --workspace app test",
+    "wrangler dev",
+    "docker ps",
+    "gh issue list"
+  ];
+  for (const command of allowed) {
+    assert.equal(isDangerousCommand(command), false, command);
+  }
 });
