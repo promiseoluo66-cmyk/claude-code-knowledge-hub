@@ -101,3 +101,54 @@ test("sensitive workspace files require approval and are excluded from text sear
     await fs.rm(workspace, { recursive: true, force: true });
   }
 });
+
+test("creating a sensitive workspace file requires approval and uses owner-only permissions", async () => {
+  const workspace = path.join(process.cwd(), "test", ".adversarial-security-workspace", "sensitive-write");
+  const envPath = path.join(workspace, ".env");
+  const relative = path.relative(process.cwd(), envPath);
+  await fs.rm(workspace, { recursive: true, force: true });
+  await fs.mkdir(workspace, { recursive: true });
+  try {
+    const denied = await executeTool("write_file", { path: relative, content: "TOKEN=private", overwrite: false }, {
+      approve: async operation => {
+        assert.match(operation, /CREATE SENSITIVE FILE/);
+        return { approved: false, reason: "sensitive creation denied" };
+      }
+    });
+    assert.equal(denied.approved, false);
+    await assert.rejects(() => fs.access(envPath), { code: "ENOENT" });
+
+    const approved = await executeTool("write_file", { path: relative, content: "TOKEN=private", overwrite: false }, {
+      approve: async operation => {
+        assert.match(operation, /CREATE SENSITIVE FILE/);
+        return { approved: true };
+      }
+    });
+    assert.equal(approved.success, true);
+    assert.equal(await fs.readFile(envPath, "utf8"), "TOKEN=private");
+    assert.equal((await fs.stat(envPath)).mode & 0o777, 0o600);
+  } finally {
+    await fs.rm(workspace, { recursive: true, force: true });
+  }
+});
+
+test("concurrent approved overwrites use independent temporary files", async () => {
+  const workspace = path.join(process.cwd(), "test", ".adversarial-security-workspace", "atomic-overwrite");
+  const target = path.join(workspace, "config.txt");
+  const relative = path.relative(process.cwd(), target);
+  await fs.rm(workspace, { recursive: true, force: true });
+  await fs.mkdir(workspace, { recursive: true });
+  try {
+    await fs.writeFile(target, "initial");
+    const results = await Promise.allSettled(Array.from({ length: 32 }, (_, index) =>
+      executeTool("write_file", { path: relative, content: "replacement-" + index, overwrite: true }, {
+        approve: async () => ({ approved: true })
+      })
+    ));
+    assert.deepEqual(results.filter(result => result.status === "rejected"), []);
+    assert.match(await fs.readFile(target, "utf8"), /^replacement-\d+$/);
+    assert.deepEqual((await fs.readdir(workspace)).filter(name => name.startsWith(".agent-tmp-")), []);
+  } finally {
+    await fs.rm(workspace, { recursive: true, force: true });
+  }
+});
