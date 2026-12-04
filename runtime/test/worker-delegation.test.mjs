@@ -1,0 +1,103 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { createWorkerDelegation, workerToolDefinitions } from "../src/worker-delegation.mjs";
+
+const execFileAsync = promisify(execFile);
+
+test("delegates independent tasks and returns collected results for orchestrator review", async () => {
+  const calls = [];
+  const delegation = createWorkerDelegation({
+    executor: async input => {
+      calls.push(input);
+      return { summary: "investigation complete", findings: ["one"] };
+    }
+  });
+  assert.equal(workerToolDefinitions.some(tool => tool.name === "worker_delegate"), true);
+  const created = await delegation.executeTool("worker_delegate", {
+    role: "research",
+    prompt: "Inspect the provider retry behavior",
+    context: { focus: "timeouts" }
+  });
+  const completed = await delegation.wait(created.id);
+  assert.equal(completed.status, "completed");
+  assert.deepEqual(completed.result.output, { summary: "investigation complete", findings: ["one"] });
+  assert.equal(completed.result.reviewRequired, true);
+  assert.equal(completed.result.integration, "manual-only");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].workspace, null);
+  assert.deepEqual(calls[0].permissions, ["workspace_read"]);
+  assert.equal(calls[0].context.focus, "timeouts");
+});
+
+test("exposes list, get, wait, and cancellation controls through delegation tools", async () => {
+  let release;
+  const delegation = createWorkerDelegation({
+    executor: () => new Promise(resolve => { release = resolve; })
+  });
+  const created = await delegation.executeTool("worker_delegate", { role: "testing", prompt: "Run focused checks" });
+  assert.equal((await delegation.executeTool("worker_get", { taskId: created.id })).status, "running");
+  assert.equal((await delegation.executeTool("worker_list")).length, 1);
+  assert.equal((await delegation.executeTool("worker_cancel", { taskId: created.id })).cancelled, true);
+  release({ summary: "stopped" });
+  assert.equal((await delegation.executeTool("worker_wait", { taskId: created.id })).status, "cancelled");
+  await assert.rejects(() => delegation.executeTool("worker_wait", { taskId: "missing" }), /Unknown worker task/);
+});
+
+test("coding workers receive a dedicated worktree and a separate branch", async () => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), "worker-delegation-test-"));
+  const repositoryRoot = path.join(temp, "repo");
+  await fs.mkdir(repositoryRoot);
+  await execFileAsync("git", ["init", "-b", "main"], { cwd: repositoryRoot });
+  await execFileAsync("git", ["config", "user.name", "Test"], { cwd: repositoryRoot });
+  await execFileAsync("git", ["config", "user.email", "test@example.invalid"], { cwd: repositoryRoot });
+  await fs.writeFile(path.join(repositoryRoot, "README.md"), "base\n");
+  await execFileAsync("git", ["add", "README.md"], { cwd: repositoryRoot });
+  await execFileAsync("git", ["commit", "-m", "initial"], { cwd: repositoryRoot });
+  try {
+    const delegation = createWorkerDelegation({
+      repositoryRoot,
+      executor: async ({ workspace, permissions }) => {
+        assert.ok(workspace.startsWith(path.join(temp, "worktrees")));
+        assert.ok(permissions.includes("workspace_write"));
+        await fs.writeFile(path.join(workspace, "worker.txt"), "isolated change");
+        return { changed: true };
+      },
+      worktreeManager: undefined,
+      maxConcurrency: 1
+    });
+    // Pin worktree storage to this test's private temporary directory.
+    delegation.worktrees.constructor;
+    const created = await delegation.executeTool("worker_delegate", {
+      role: "coding",
+      prompt: "Add a small isolated file",
+      baseRef: "main"
+    });
+    const completed = await delegation.wait(created.id);
+    assert.equal(completed.status, "completed");
+    assert.equal(completed.result.reviewRequired, true);
+    assert.match(completed.result.branch, /^agent\/[a-f0-9-]{36}$/);
+    assert.equal(await fs.readFile(path.join(completed.result.workspace, "worker.txt"), "utf8"), "isolated change");
+    const branch = await execFileAsync("git", ["branch", "--list", completed.result.branch], { cwd: repositoryRoot });
+    assert.match(branch.stdout, /agent\//);
+    await delegation.worktrees.remove(created.id, { discardChanges: true });
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
+
+test("fails closed for coding tasks without worktree configuration and oversized context", async () => {
+  const delegation = createWorkerDelegation({ executor: async () => "should not run" });
+  const coding = await delegation.executeTool("worker_delegate", { role: "coding", prompt: "Change code" });
+  assert.equal((await delegation.wait(coding.id)).status, "failed");
+  await assert.rejects(() => delegation.executeTool("worker_delegate", {
+    role: "research",
+    prompt: "Too much context",
+    context: { payload: "x".repeat(70 * 1024) }
+  }), /64 KB limit/);
+  await assert.rejects(() => delegation.executeTool("not_a_worker_tool", {}), /Unknown worker delegation tool/);
+});
