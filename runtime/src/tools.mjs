@@ -56,12 +56,44 @@ async function safePath(input, { allowMissing = false } = {}) {
   return real;
 }
 
-async function atomicWrite(target, content) {
-  const temporary = path.join(path.dirname(target), `.agent-tmp-${process.pid}-${Date.now()}`);
+async function syncDirectory(directory) {
+  let handle;
   try {
-    await fs.writeFile(temporary, content, { encoding: "utf8", flag: "wx" });
-    await fs.rename(temporary, target);
+    handle = await fs.open(directory, "r");
+    await handle.sync();
+  } catch (error) {
+    const unsupportedOnWindows = process.platform === "win32" &&
+      ["EACCES", "EISDIR", "EINVAL", "ENOTSUP", "EPERM"].includes(error.code);
+    if (!unsupportedOnWindows) {
+      throw new Error("Unable to sync the workspace directory after file replacement: " + error.message, { cause: error });
+    }
   } finally {
+    await handle?.close().catch(() => {});
+  }
+}
+
+async function atomicWrite(target, content) {
+  const directory = path.dirname(target);
+  const temporary = path.join(directory, `.agent-tmp-${process.pid}-${crypto.randomUUID()}`);
+  let mode = 0o600;
+  try {
+    const existing = await fs.stat(target);
+    mode = isSensitiveWorkspaceFile(target) ? 0o600 : existing.mode & 0o777;
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  let handle;
+  try {
+    handle = await fs.open(temporary, "wx", mode);
+    await handle.writeFile(content, "utf8");
+    await handle.chmod(mode);
+    await handle.sync();
+    await handle.close();
+    handle = undefined;
+    await fs.rename(temporary, target);
+    await syncDirectory(directory);
+  } finally {
+    await handle?.close().catch(() => {});
     await fs.rm(temporary, { force: true }).catch(() => {});
   }
 }
@@ -199,16 +231,26 @@ export async function executeTool(name, input, context = {}) {
   if (name === "write_file") {
     if (typeof input.content !== "string" || input.content.length > 2 * 1024 * 1024) throw new Error("File content must be text no larger than 2 MB.");
     const target = await safePath(input.path, { allowMissing: true });
-    await fs.mkdir(path.dirname(target), { recursive: true });
+    const sensitive = isSensitiveWorkspaceFile(target);
     if (!input.overwrite) {
-      const handle = await fs.open(target, "wx").catch(error => {
+      if (sensitive) {
+        const approval = await requestApproval("CREATE SENSITIVE FILE " + path.relative(ROOT, target), context.approve);
+        if (!approval.approved) return approval;
+      }
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      const handle = await fs.open(target, "wx", sensitive ? 0o600 : 0o666).catch(error => {
         if (error.code === "EEXIST") throw new Error("File already exists. Read it first and explicitly request overwrite.");
         throw error;
       });
-      try { await handle.writeFile(input.content, "utf8"); } finally { await handle.close(); }
+      try {
+        await handle.writeFile(input.content, "utf8");
+        if (sensitive) await handle.chmod(0o600);
+        await handle.sync();
+      } finally { await handle.close(); }
     } else {
       const approval = await requestApproval(`OVERWRITE FILE ${path.relative(ROOT, target)}`, context.approve);
       if (!approval.approved) return approval;
+      await fs.mkdir(path.dirname(target), { recursive: true });
       await atomicWrite(target, input.content);
     }
     return { success: true, path: path.relative(ROOT, target) };
