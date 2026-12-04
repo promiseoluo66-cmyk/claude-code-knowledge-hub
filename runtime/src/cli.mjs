@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
+import { loadSession, saveSession as persistSession } from "./session-store.mjs";
 import { runAgent } from "./agent.mjs";
 import { workspaceRoot } from "./tools.mjs";
 import { compactConversation, contextStats } from "./context.mjs";
@@ -14,12 +15,11 @@ const sessionId = crypto.createHash("sha256").update(root).digest("hex").slice(0
 const stateDir = path.join(os.homedir(), ".rapid-agent", "sessions");
 const sessionPath = path.join(stateDir, sessionId + ".json");
 await fs.mkdir(stateDir, { recursive: true, mode: 0o700 });
-let messages = [];
-try {
-  const saved = JSON.parse(await fs.readFile(sessionPath, "utf8"));
-  if (Array.isArray(saved.messages)) messages = saved.messages;
-} catch (error) {
-  if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
+const restored = await loadSession(sessionPath, root);
+let messages = restored.messages;
+if (restored.warning) {
+  console.error("Session recovery warning: " + restored.warning);
+  if (restored.preservedPath) console.error("Preserved session copy: " + restored.preservedPath);
 }
 
 const prompt = process.argv.slice(2).join(" ").trim();
@@ -34,9 +34,7 @@ async function approveOperation(operation) {
 }
 
 async function saveSession(nextMessages) {
-  const temporary = sessionPath + "." + process.pid + ".tmp";
-  await fs.writeFile(temporary, JSON.stringify({ workspace: root, updatedAt: new Date().toISOString(), messages: nextMessages }, null, 2), { mode: 0o600 });
-  await fs.rename(temporary, sessionPath);
+  await persistSession(sessionPath, root, nextMessages);
   messages = nextMessages;
 }
 
