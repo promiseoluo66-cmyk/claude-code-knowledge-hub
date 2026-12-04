@@ -2,14 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { requestWithRetry } from "../src/provider.mjs";
 
-test("caller cancellation is forwarded to fetch and is never retried", async () => {
+test("a pre-aborted caller signal prevents fetch and is never retried", async () => {
   const controller = new AbortController();
   let attempts = 0;
-  const fetchImpl = async (_url, options) => {
-    attempts++;
-    assert.equal(options.signal.aborted, true);
-    throw options.signal.reason;
-  };
+  const fetchImpl = async () => { attempts++; return new Response("unexpected"); };
 
   controller.abort(new Error("user cancelled"));
   await assert.rejects(
@@ -23,7 +19,7 @@ test("caller cancellation is forwarded to fetch and is never retried", async () 
     }),
     /user cancelled/
   );
-  assert.equal(attempts, 1);
+  assert.equal(attempts, 0);
 });
 
 test("caller cancellation during a request aborts the active fetch without another attempt", async () => {
@@ -53,6 +49,7 @@ test("caller cancellation during a request aborts the active fetch without anoth
 
 test("request timeout remains retryable and ends with a timeout-specific error", async () => {
   let attempts = 0;
+  const keepAlive = setTimeout(() => {}, 100);
   const fetchImpl = async (_url, options) => {
     attempts++;
     return await new Promise((_, reject) => {
@@ -60,17 +57,21 @@ test("request timeout remains retryable and ends with a timeout-specific error",
     });
   };
 
-  await assert.rejects(
-    () => requestWithRetry({
-      fetchImpl,
-      url: "https://provider.invalid/v1/messages",
-      options: { method: "POST" },
-      maxRetries: 1,
-      timeoutMs: 5,
-      baseDelayMs: 0,
-      sleep: async () => {}
-    }),
-    /request timed out/
-  );
-  assert.equal(attempts, 2);
+  try {
+    await assert.rejects(
+      () => requestWithRetry({
+        fetchImpl,
+        url: "https://provider.invalid/v1/messages",
+        options: { method: "POST" },
+        maxRetries: 1,
+        timeoutMs: 5,
+        baseDelayMs: 0,
+        sleep: async () => {}
+      }),
+      /request timed out/
+    );
+    assert.equal(attempts, 2);
+  } finally {
+    clearTimeout(keepAlive);
+  }
 });
