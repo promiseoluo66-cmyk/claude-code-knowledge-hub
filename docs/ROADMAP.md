@@ -61,12 +61,12 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Re-run clean-install, dependency-tree, syntax, full runtime tests, and repository unit tests after the hardening changes.
 - [x] Document residual limits: portable Node path checks cannot eliminate every hostile-local-process TOCTOU race; directory fsync support varies by platform; concurrent whole-session writes are last-writer-wins, not merged.
 
-## Stage 5 — Usability and packaging: partial
+## Stage 5 — Usability and packaging: complete
 - [x] Interactive and one-shot CLI.
 - [x] Phone-readable README, setup commands and session controls.
 - [x] Verify clean dependency installation with `npm ci --ignore-scripts` in CI and run syntax checks.
-- [ ] Decide whether a phone-friendly hosted interface is needed; do not deploy without approval.
-- [ ] Add safe settings export/import if it remains useful.
+- [x] Decide the v1 interface: retain the local CLI; defer a hosted browser interface because hosting, authentication, maintenance, and deployment are outside the $0/no-deployment release.
+- [x] Add validated settings import/export for the allowlisted non-secret runtime preferences; exclude API keys, enforce HTTPS and value bounds, cap files at 64 KB, reject symlinks, use owner-only file permissions, and require interactive confirmation before import or replacement.
 
 ## Definition of a usable first release
 The MVP is ready when clean setup succeeds, the mocked and security regression suites pass, the runtime completes a real user-approved task against the configured provider, and the limitations are clearly documented. Clean setup and mocked end-to-end coding-task checks now pass; live provider verification remains pending explicit user approval. A hosted UI, unrestricted computer use, automatic external actions, and deployment are not part of this release unless separately approved.
