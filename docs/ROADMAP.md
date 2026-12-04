@@ -43,8 +43,8 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Add adversarial fixtures for untrusted workspace instructions and symlink path escape attempts.
 - [ ] Add MCP-output injection fixtures and remaining timeout edge cases.
 - [x] Add atomic session persistence, restrictive file permissions, workspace-bound session validation, and quarantine of corrupt or mismatched session files.
-- [x] Test session save/restore, corrupt-file preservation, workspace mismatch recovery, and invalid-message rejection.
-- [ ] Review broader data handling, dependency risk, and crash-recovery edge cases.
+- [x] Test session save/restore, corrupt-file preservation, workspace mismatch recovery, invalid-message rejection, oversized-file quarantine, and message-count limits.
+- [ ] Review broader data handling, dependency risk, concurrent session writes, symlinked session directories, and crash-recovery edge cases.
 
 ## Stage 5 — Usability and packaging: partial
 - [x] Interactive and one-shot CLI.
