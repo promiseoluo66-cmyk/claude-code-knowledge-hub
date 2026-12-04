@@ -536,3 +536,93 @@ test("agent reports malformed streamed tool JSON instead of executing it", async
     else process.env.GONKA_API_KEY = previousKey;
   }
 });
+
+test("MCP timeout closes the unresponsive process and a fresh manager reconnects", { timeout: 20000 }, async () => {
+  const { createMcpManager } = await import("../src/mcp.mjs");
+  const agentDir = path.join(process.cwd(), ".agent");
+  await fs.rm(agentDir, { recursive: true, force: true });
+  await fs.mkdir(agentDir, { recursive: true });
+  const config = {
+    servers: {
+      "test-server": {
+        transport: "stdio",
+        command: process.execPath,
+        args: ["fixtures/mcp-server.mjs"],
+        cwd: "."
+      }
+    }
+  };
+  await fs.writeFile(path.join(agentDir, "mcp-servers.json"), JSON.stringify(config));
+  let manager;
+  try {
+    manager = await createMcpManager({
+      workspaceRoot: process.cwd(),
+      approve: async () => ({ approved: true })
+    });
+    assert.ok(manager.toolDefinitions.some(tool => tool.name === "mcp__test-server__hang"));
+    await assert.rejects(
+      () => manager.executeTool("mcp__test-server__hang", {}),
+      /timed out; the unresponsive server connection was closed/i
+    );
+    await assert.rejects(
+      () => manager.executeTool("mcp__test-server__echo", { text: "after-timeout" }),
+      /not connected or not registered/i
+    );
+    await manager.close();
+    manager = await createMcpManager({
+      workspaceRoot: process.cwd(),
+      approve: async () => ({ approved: true })
+    });
+    const recovered = await manager.executeTool("mcp__test-server__echo", { text: "recovered" });
+    assert.equal(recovered.content, "echo:recovered");
+  } finally {
+    await manager?.close();
+    await fs.rm(agentDir, { recursive: true, force: true });
+  }
+});
+
+test("end-to-end coding task reads, patches, verifies and returns a result with a mocked provider", async () => {
+  const { runAgent } = await import("../src/agent.mjs");
+  const taskDir = path.join(process.cwd(), "test", ".runtime-test-workspace", "e2e");
+  await fs.rm(taskDir, { recursive: true, force: true });
+  await fs.mkdir(taskDir, { recursive: true });
+  const target = path.join(taskDir, "greeting.js");
+  const relative = path.relative(process.cwd(), target);
+  await fs.writeFile(target, "export function greeting() { return \"hello\"; }\\n");
+  const previousKey = process.env.GONKA_API_KEY;
+  process.env.GONKA_API_KEY = "mocked-provider-test-key";
+  const replies = [
+    { content: [{ type: "tool_use", id: "read-1", name: "read_file", input: { path: relative } }], stop_reason: "tool_use" },
+    { content: [{ type: "tool_use", id: "patch-1", name: "apply_patch", input: {
+      path: relative,
+      patch: "@@ -1,1 +1,1 @@\\n-export function greeting() { return \\"hello\\"; }\\n+export function greeting() { return \\"hello world\\"; }"
+    } }], stop_reason: "tool_use" },
+    { content: [{ type: "tool_use", id: "read-2", name: "read_file", input: { path: relative } }], stop_reason: "tool_use" },
+    { content: [{ type: "text", text: "Updated greeting.js and verified the new greeting implementation." }], stop_reason: "end_turn" }
+  ];
+  const requestBodies = [];
+  try {
+    const result = await runAgent({
+      prompt: "Change the greeting to hello world, then read the file to verify the change.",
+      approve: async operation => {
+        assert.match(operation, /APPLY PATCH TO FILE/);
+        return { approved: true };
+      },
+      fetchImpl: async (_url, options) => {
+        requestBodies.push(JSON.parse(options.body));
+        const reply = replies.shift();
+        return new Response(JSON.stringify(reply), { status: 200, headers: { "content-type": "application/json" } });
+      }
+    });
+    assert.equal(result.turns, 4);
+    assert.equal(result.text, "Updated greeting.js and verified the new greeting implementation.");
+    assert.equal(await fs.readFile(target, "utf8"), "export function greeting() { return \"hello world\"; }\\n");
+    assert.equal(requestBodies.length, 4);
+    const finalToolResult = requestBodies[3].messages.at(-1).content[0].content;
+    assert.match(finalToolResult, /hello world/);
+  } finally {
+    if (previousKey === undefined) delete process.env.GONKA_API_KEY;
+    else process.env.GONKA_API_KEY = previousKey;
+    await fs.rm(taskDir, { recursive: true, force: true });
+  }
+});
