@@ -5,6 +5,9 @@ const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 
 function cloneContext(context) {
   const source = context ?? {};
+  if (!source || typeof source !== "object" || Array.isArray(source)) {
+    throw new TypeError("Worker context must be a JSON-serializable object.");
+  }
   let encoded;
   try {
     encoded = JSON.stringify(source);
@@ -105,6 +108,7 @@ export class WorkerManager {
     if (task.status === "queued") {
       this.#queue = this.#queue.filter(id => id !== taskId);
       task.status = "cancelled";
+      task.context = null;
       task.finishedAt = new Date().toISOString();
       task.resolve(task);
       return true;
