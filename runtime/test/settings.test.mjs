@@ -105,3 +105,26 @@ test("settings store refuses symlink destinations and symlink imports", async ()
     await fs.rm(directory, { recursive: true, force: true });
   }
 });
+
+test("environment settings respect explicit environment overrides and omit API credentials", async () => {
+  const { applySettingsToEnvironment, settingsFromEnvironment } = await import("../src/settings.mjs");
+  const environment = { ANTHROPIC_MODEL: "env-model", GONKA_API_KEY: "secret-value" };
+  applySettingsToEnvironment({ model: "saved-model", providerRetries: 1 }, environment);
+  const portable = settingsFromEnvironment(environment);
+  assert.equal(portable.model, "env-model");
+  assert.equal(portable.providerRetries, 1);
+  assert.equal(JSON.stringify(portable).includes("secret-value"), false);
+  assert.equal(environment.GONKA_API_KEY, "secret-value");
+});
+
+test("settings export refuses to overwrite an existing destination by default", async () => {
+  const directory = await tempDir();
+  const target = path.join(directory, "existing.json");
+  try {
+    await writeSettings(target, { model: "original" });
+    await assert.rejects(() => exportSettings(target, { model: "replacement" }), /already exists/);
+    assert.equal((await readSettings(target)).model, "original");
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
