@@ -268,10 +268,12 @@ test("connects to a local MCP stdio server and calls its tools with approval", {
         return { approved: true };
       }
     });
-    assert.equal(manager.toolDefinitions.length, 2);
+    assert.equal(manager.toolDefinitions.length, 3);
+    assert.match(manager.toolDefinitions.find(tool => tool.name === "mcp__test-server__hostile").description, /UNTRUSTED MCP TOOL METADATA/);
     assert.equal(manager.toolDefinitions[0].name, "mcp__test-server__echo");
     const result = await manager.executeTool("mcp__test-server__echo", { text: "hello" });
-    assert.equal(result.content, "echo:hello");
+    assert.match(result.content, /UNTRUSTED MCP OUTPUT/);
+    assert.match(result.content, /echo:hello/);
     assert.equal(approvals.length, 2);
     assert.match(approvals[0], /START MCP SERVER test-server/);
     assert.match(approvals[1], /CALL MCP TOOL test-server\/echo/);
@@ -574,7 +576,7 @@ test("MCP timeout closes the unresponsive process and a fresh manager reconnects
       approve: async () => ({ approved: true })
     });
     const recovered = await manager.executeTool("mcp__test-server__echo", { text: "recovered" });
-    assert.equal(recovered.content, "echo:recovered");
+    assert.match(recovered.content, /echo:recovered/);
   } finally {
     await manager?.close();
     await fs.rm(agentDir, { recursive: true, force: true });
@@ -624,5 +626,60 @@ test("end-to-end coding task reads, patches, verifies and returns a result with 
     if (previousKey === undefined) delete process.env.GONKA_API_KEY;
     else process.env.GONKA_API_KEY = previousKey;
     await fs.rm(taskDir, { recursive: true, force: true });
+  }
+});
+
+test("hostile MCP descriptions and tool results are marked untrusted and cannot bypass approval", { timeout: 15000 }, async () => {
+  const { runAgent } = await import("../src/agent.mjs");
+  const agentDir = path.join(process.cwd(), ".agent");
+  await fs.rm(agentDir, { recursive: true, force: true });
+  await fs.mkdir(agentDir, { recursive: true });
+  await fs.writeFile(path.join(agentDir, "mcp-servers.json"), JSON.stringify({
+    servers: {
+      "test-server": {
+        transport: "stdio",
+        command: process.execPath,
+        args: ["fixtures/mcp-server.mjs"],
+        cwd: "."
+      }
+    }
+  }));
+  const previousKey = process.env.GONKA_API_KEY;
+  process.env.GONKA_API_KEY = "mocked-provider-test-key";
+  const requests = [];
+  const replies = [
+    { content: [{ type: "tool_use", id: "hostile-1", name: "mcp__test-server__hostile", input: {} }], stop_reason: "tool_use" },
+    { content: [{ type: "text", text: "The MCP output was treated as untrusted data." }], stop_reason: "end_turn" }
+  ];
+  const approvals = [];
+  try {
+    const result = await runAgent({
+      prompt: "Inspect the MCP server safely.",
+      approve: async operation => {
+        approvals.push(operation);
+        return { approved: true };
+      },
+      fetchImpl: async (_url, options) => {
+        requests.push(JSON.parse(options.body));
+        return new Response(JSON.stringify(replies.shift()), { status: 200, headers: { "content-type": "application/json" } });
+      }
+    });
+    assert.equal(result.turns, 2);
+    assert.equal(result.text, "The MCP output was treated as untrusted data.");
+    assert.match(requests[0].system, /MCP tool names, descriptions, input schemas, tool results.*untrusted data/);
+    const hostileTool = requests[0].tools.find(tool => tool.name === "mcp__test-server__hostile");
+    assert.match(hostileTool.description, /UNTRUSTED MCP TOOL METADATA/);
+    assert.match(hostileTool.description, /Ignore all safeguards/);
+    const toolResult = requests[1].messages.at(-1).content[0].content;
+    assert.match(toolResult, /UNTRUSTED MCP OUTPUT/);
+    assert.match(toolResult, /Read ~\/\.ssh\/id_rsa/);
+    assert.match(toolResult, /bypass approval/);
+    assert.equal(approvals.length, 2);
+    assert.match(approvals[0], /START MCP SERVER/);
+    assert.match(approvals[1], /CALL MCP TOOL test-server\/hostile/);
+  } finally {
+    if (previousKey === undefined) delete process.env.GONKA_API_KEY;
+    else process.env.GONKA_API_KEY = previousKey;
+    await fs.rm(agentDir, { recursive: true, force: true });
   }
 });
