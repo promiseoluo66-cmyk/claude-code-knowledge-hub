@@ -34,7 +34,7 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [ ] Expand command allowlisting and audit records.
 - [x] Test MCP timeout shutdown, stale-connection rejection, and fresh-manager reconnection.
 
-## Stage 4 — Reliability and security: in progress
+## Stage 4 — Reliability and security: complete (documented platform limitations remain)
 - [x] Bounded retry for transient provider HTTP/network failures.
 - [x] Provider request timeout configuration.
 - [x] Tests for retry success, permanent errors and exhausted retries.
