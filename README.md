@@ -63,9 +63,11 @@ The archive is a snapshot of the upstream repositories at the time the workflow 
 
 ## Current scope
 
-The first assembly pass is recorded on branch `assembly/phase-1-integration`. The selected oboard runtime already has a native Anthropic SDK client and supports custom `anthropic-compatible` providers, so GonkaRouter can use its native Messages API directly. The configuration in `config/gonka-provider.example.json` uses the bare base URL `https://api.gonkarouter.io`, reads `GONKA_API_KEY` from the environment, and sets both the primary and small/fast model to `deepseek-ai/DeepSeek-V4-Flash-0731`. This avoids the unnecessary OpenAI-to-Anthropic translation adapter. The existing Python smoke-test client remains a separate OpenAI-compatible diagnostic.
+The independent coding-agent runtime is being developed on branch `assembly/phase-1-integration`; `main` is kept separate. The `runtime/` directory contains the working Node.js ESM implementation: a multi-turn agent loop, streaming Anthropic Messages API client for GonkaRouter, workspace file tools, guarded patch editing, Git inspection and approval-gated local commits, permission checks, local MCP stdio integration, sessions, project memory, workspace skills, context estimation and explicit compaction.
 
-This repository does not yet contain the selected runtime source tree. Before vendoring or redistributing any reference implementation, its reuse rights must be established. The candidate's existing restoration shims and tests also need a clean build and full integration verification.
+The runtime defaults to `deepseek-ai/DeepSeek-V4-Flash-0731` and `https://api.gonkarouter.io`. It reads `GONKA_API_KEY` only from the environment. **No live provider request has been made**; mocked tests and local checks do not verify the user's router account or model access.
+
+The four upstream repositories remain research references. Do not merge or redistribute their code merely because it is available; follow the provenance and licensing rules in the docs.
 
 ## Repository structure
 
@@ -92,9 +94,13 @@ This repository does not yet contain the selected runtime source tree. Before ve
 
 ## Status
 
-- [x] Create private repository.
-- [x] Register and compare the four reference projects.
-- [x] Add architecture and safety notes.
-- [x] Add a minimal GonkaRouter-compatible model client.
-- [ ] Verify against the user's actual GonkaRouter account and selected DeepSeek model.
-- [ ] Add a permissioned tool runtime after the provider test passes.
+- [x] Research register, architecture notes, and provenance/licensing boundaries.
+- [x] Independent agent runtime, provider configuration, streaming loop, and mock provider tests.
+- [x] Workspace tools, patch validation, permission gates, Git tools, and MCP stdio support.
+- [x] Session controls, project memory, skills, context budget, and explicit compaction.
+- [x] CI syntax check and runtime regression suite (latest verified run: 34 tests passed).
+- [x] Hard-block dangerous commands before any approval callback; regression tests cover CLI option bypasses.
+- [ ] Add deeper adversarial, timeout/recovery, and interrupted-write tests.
+- [ ] Verify clean installation/setup and a complete coding task end to end.
+- [ ] Make one live provider request only after the user explicitly approves it.
+- [ ] Finish the remaining roadmap stages; no deployment, merge, or external action is implied.
