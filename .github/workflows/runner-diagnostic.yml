@@ -1,0 +1,26 @@
+name: Runner Diagnostic
+
+on:
+  push:
+    paths:
+      - ".github/workflows/runner-diagnostic.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runner-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confirm runner allocation
+        run: |
+          echo "RUNNER_DIAGNOSTIC_STARTED"
+          echo "OS=$RUNNER_OS"
+          echo "ARCH=$RUNNER_ARCH"
+          echo "IMAGE=$ImageOS"
+          uname -a
+          node --version
+          python --version
+          echo "RUNNER_DIAGNOSTIC_PASSED"
