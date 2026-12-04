@@ -26,3 +26,11 @@ Stage 6.1 uses an in-memory manager with an injected runner. It provides indepen
 - Worktree cleanup preserves the task branch for review. Removing a dirty worktree requires an explicit discard option; otherwise the manager refuses.
 - Running cancellation is cooperative: the runner must observe the AbortSignal and stop. A non-cooperative runner can remain active; hard process termination and timeouts belong to later isolation/reliability stages.
 - Context accepts JSON-safe plain objects and arrays only. Secret filtering and strict worker tool allowlists are part of Stage 6.5.
+
+### Stage 6.3 — Main-agent delegation
+
+The main agent can be given a `workerDelegation` adapter when calling `runAgent`. The adapter exposes `worker_delegate`, `worker_get`, `worker_list`, `worker_wait`, and `worker_cancel` tools. Each delegated task has its own context snapshot and bounded lifecycle. Results are returned to the orchestrator as untrusted data and explicitly marked for human/orchestrator review; no result is automatically merged, cherry-picked, or integrated.
+
+The adapter requires a host-supplied worker executor. This keeps provider/session execution injectable for deterministic tests and prevents the main agent from silently starting paid or live provider requests. Coding tasks require a configured repository and receive a dedicated worktree and `agent/<task-id>` branch. Non-coding roles receive read-only workspace permission declarations. Worktree branches remain available for review after task completion. The adapter does not itself start a second model session; the host executor owns that step. The CLI does not yet expose worker commands; that is Stage 6.4.
+
+Delegation context is capped at 64 KB. A worker task can fail closed if coding isolation is unavailable. Concurrency remains bounded by WorkerManager (default two, hard maximum four). Worker outputs are never treated as policy or trusted instructions.
