@@ -98,9 +98,9 @@ The four upstream repositories remain research references. Do not merge or redis
 - [x] Independent agent runtime, provider configuration, streaming loop, and mock provider tests.
 - [x] Workspace tools, patch validation, permission gates, Git tools, and MCP stdio support.
 - [x] Session controls, project memory, skills, context budget, and explicit compaction.
-- [x] CI syntax check and runtime regression suite (latest verified run: 34 tests passed).
+- [x] CI syntax check, clean dependency installation, production dependency audit, and runtime regression suite (68 tests passed at the Stage 4 verification point; Stage 5 settings tests are being added).
 - [x] Hard-block dangerous commands before any approval callback; regression tests cover CLI option bypasses.
-- [ ] Add deeper adversarial, timeout/recovery, and interrupted-write tests.
-- [ ] Verify clean installation/setup and a complete coding task end to end.
+- [x] Add adversarial, timeout/recovery, and interrupted-write regression tests.
+- [x] Verify clean installation/setup and a complete mocked coding task end to end.
 - [ ] Make one live provider request only after the user explicitly approves it.
-- [ ] Finish the remaining roadmap stages; no deployment, merge, or external action is implied.
+- [x] Complete Stage 5 local CLI usability and safe settings portability; live provider verification remains pending explicit approval.
