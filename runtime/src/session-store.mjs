@@ -2,12 +2,17 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 
+const MAX_SESSION_BYTES = 10 * 1024 * 1024;
+const MAX_SESSION_MESSAGES = 5000;
+
 function validMessages(messages) {
-  return Array.isArray(messages) && messages.every(message =>
-    message && typeof message === "object" &&
-    ["user", "assistant"].includes(message.role) &&
-    (typeof message.content === "string" || Array.isArray(message.content))
-  );
+  return Array.isArray(messages) &&
+    messages.length <= MAX_SESSION_MESSAGES &&
+    messages.every(message =>
+      message && typeof message === "object" &&
+      ["user", "assistant"].includes(message.role) &&
+      (typeof message.content === "string" || Array.isArray(message.content))
+    );
 }
 
 async function preserveDamagedFile(sessionPath, suffix) {
@@ -19,6 +24,16 @@ async function preserveDamagedFile(sessionPath, suffix) {
 export async function loadSession(sessionPath, workspace) {
   let raw;
   try {
+    const stat = await fs.stat(sessionPath);
+    if (stat.size > MAX_SESSION_BYTES) {
+      const preservedPath = await preserveDamagedFile(sessionPath, "oversized");
+      return {
+        messages: [],
+        recovered: true,
+        preservedPath,
+        warning: "Session file exceeded the 10 MB safety limit; the original file was preserved."
+      };
+    }
     raw = await fs.readFile(sessionPath, "utf8");
   } catch (error) {
     if (error.code === "ENOENT") return { messages: [], recovered: false };
@@ -54,6 +69,15 @@ export async function saveSession(sessionPath, workspace, messages) {
     throw new Error("Refusing to save a session with invalid workspace or message data.");
   }
 
+  const serialized = JSON.stringify({
+    workspace,
+    updatedAt: new Date().toISOString(),
+    messages
+  }, null, 2);
+  if (Buffer.byteLength(serialized, "utf8") > MAX_SESSION_BYTES) {
+    throw new Error("Refusing to save a session larger than the 10 MB safety limit.");
+  }
+
   const directory = path.dirname(sessionPath);
   await fs.mkdir(directory, { recursive: true, mode: 0o700 });
   await fs.chmod(directory, 0o700);
@@ -61,11 +85,7 @@ export async function saveSession(sessionPath, workspace, messages) {
   let handle;
   try {
     handle = await fs.open(temporaryPath, "wx", 0o600);
-    await handle.writeFile(JSON.stringify({
-      workspace,
-      updatedAt: new Date().toISOString(),
-      messages
-    }, null, 2), "utf8");
+    await handle.writeFile(serialized, "utf8");
     await handle.sync();
     await handle.close();
     handle = undefined;
