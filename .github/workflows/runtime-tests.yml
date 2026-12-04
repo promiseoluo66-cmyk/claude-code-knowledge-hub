@@ -26,12 +26,8 @@ jobs:
         working-directory: runtime
         run: npm ci --ignore-scripts
       - name: Check JavaScript syntax
-        run: |
-          node --check runtime/src/agent.mjs
-          node --check runtime/src/mcp.mjs
-          node --check runtime/src/tools.mjs
-          node --check runtime/src/permissions.mjs
-          node --check runtime/src/cli.mjs
+        working-directory: runtime
+        run: npm run check
       - name: Run runtime unit tests
         working-directory: runtime
         run: npm test 2>&1 | tee ../runtime-test.log; test ${PIPESTATUS[0]} -eq 0
