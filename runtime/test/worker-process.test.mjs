@@ -186,7 +186,7 @@ test("scans the complete prompt and rejects oversized prompts before truncation"
     permissions: ["workspace_read"]
   }), /12000 character limit/i);
   await assert.rejects(() => executor({
-    task: { id: "long-prompt", role: "research", prompt: "a".repeat(12000) + " API_KEY=hidden-value" },
+    task: { id: "long-prompt", role: "research", prompt: "a".repeat(11979) + " API_KEY=hidden-value" },
     context: { action: "identity" },
     workspace: process.cwd(),
     permissions: ["workspace_read"]
