@@ -167,3 +167,14 @@ test("a crashed worker is marked failed and later workers can still execute", as
     await fs.rm(temp, { recursive: true, force: true });
   }
 });
+
+test("rejects secret-bearing worker input before it enters manager task state", async () => {
+  const delegation = createWorkerDelegation({ repositoryRoot: process.cwd() });
+  await assert.rejects(() => delegation.executeTool("worker_delegate", {
+    role: "research", prompt: "GONKA_API_KEY=opaque-value", context: { action: "identity" }
+  }), /secret-like value/i);
+  await assert.rejects(() => delegation.executeTool("worker_delegate", {
+    role: "research", prompt: "safe prompt", context: { action: "identity", apiKey: "opaque-value" }
+  }), /sensitive context field/i);
+  assert.equal(delegation.list().length, 0);
+});
