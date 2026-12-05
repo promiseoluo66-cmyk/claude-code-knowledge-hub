@@ -24,6 +24,27 @@ function byteSize(value) {
   return Buffer.byteLength(JSON.stringify(value), "utf8");
 }
 
+function assertNoSecrets(value, location = "context") {
+  if (typeof value === "string") {
+    const patterns = [
+      /(?:api[_-]?key|access[_-]?token|secret|password|authorization)\\s*[:=]\\s*[^\\s,;]+/i,
+      /\\bgh[pousr]_[A-Za-z0-9_]{20,}\\b/,
+      /\\bsk-[A-Za-z0-9_-]{20,}\\b/,
+      /\\bBearer\\s+[A-Za-z0-9._~-]{16,}/i,
+      /-----BEGIN [A-Z ]*PRIVATE KEY-----/
+    ];
+    if (patterns.some(pattern => pattern.test(value))) throw new Error("Worker " + location + " contains a secret-like value.");
+    return;
+  }
+  if (!value || typeof value !== "object") return;
+  for (const [key, item] of Object.entries(value)) {
+    if (/(?:api[_-]?key|token|secret|password|credential|authorization|cookie|private[_-]?key)/i.test(key)) {
+      throw new Error("Worker context contains a sensitive context field.");
+    }
+    assertNoSecrets(item, location + "." + key);
+  }
+}
+
 export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs = 500 } = {}) {
   if (!Number.isInteger(maxRuntimeMs) || maxRuntimeMs < 100 || maxRuntimeMs > 30 * 60 * 1000) {
     throw new RangeError("maxRuntimeMs must be between 100 and 1800000.");
@@ -38,8 +59,11 @@ export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs
     if (!Array.isArray(permissions) || permissions.some(item => !ROLE_CAPABILITIES[task.role].includes(item))) {
       return reject(new Error("Worker permissions exceed the role capability policy."));
     }
+    const prompt = String(task.prompt || "").slice(0, 12000);
+    assertNoSecrets(prompt, "prompt");
+    assertNoSecrets(context);
     const payload = {
-      task: { id: String(task.id), role: task.role, prompt: String(task.prompt || "").slice(0, 12000) },
+      task: { id: String(task.id), role: task.role, prompt },
       context,
       workspace: path.resolve(workspace),
       permissions: [...permissions]
