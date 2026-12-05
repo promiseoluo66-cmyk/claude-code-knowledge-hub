@@ -108,6 +108,28 @@ test("starts a worker using the connected delegation runtime", async () => {
   assert.match(lines.join("\\n"), /worker-created/);
 });
 
+
+test("starts a model-backed worker with the supplied prompt and broker action", async () => {
+  const calls = [];
+  const delegation = {
+    executeTool: async (name, input) => {
+      calls.push([name, input]);
+      return { id: "model-worker", role: input.role, status: "running" };
+    },
+    list: () => [], get: () => null, wait: async () => null, cancel: () => false
+  };
+  const lines = [];
+  await handleWorkerCommand({
+    input: "/workers start research model_call Explain the provider retry policy",
+    delegation,
+    write: line => lines.push(line)
+  });
+  assert.equal(calls[0][0], "worker_delegate");
+  assert.equal(calls[0][1].prompt, "Explain the provider retry policy");
+  assert.equal(calls[0][1].context.action, "model_call");
+  assert.match(lines.join("\\n"), /model-worker/);
+});
+
 test("rejects unsupported worker start actions", async () => {
   const calls = [];
   const delegation = { executeTool: async (...args) => calls.push(args), list: () => [], get: () => null, wait: async () => null, cancel: () => false };
