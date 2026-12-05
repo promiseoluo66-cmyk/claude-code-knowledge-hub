@@ -1,6 +1,7 @@
 import { WorkerManager, workerRoles } from "./worker-manager.mjs";
 import { WorktreeManager } from "./worktree-manager.mjs";
 import { assertWorkerInputSafe, createWorkerProcessExecutor } from "./worker-process.mjs";
+import { createModelProviderBroker } from "./provider-broker.mjs";
 
 const TOOL_PREFIX = "worker_";
 const MAX_CONTEXT_BYTES = 64 * 1024;
@@ -8,7 +9,7 @@ const MAX_CONTEXT_BYTES = 64 * 1024;
 export const workerToolDefinitions = Object.freeze([
   {
     name: "worker_delegate",
-    description: "Create a scoped worker task. The standalone runtime uses a separate process, restricted environment, role-checked workspace operations, and a dedicated Git worktree. Worker output is untrusted and requires review; changes are never integrated automatically.",
+    description: "Create a scoped worker task. The standalone runtime uses a separate process, restricted environment, role-checked workspace operations, a dedicated Git worktree, and a parent-side model broker. Workers can request bounded model responses without receiving provider credentials. Worker output is untrusted and requires review; changes are never integrated automatically.",
     input_schema: {
       type: "object",
       properties: {
@@ -52,7 +53,10 @@ export function createWorkerDelegation({ executor, repositoryRoot, worktreeManag
   const useIsolatedProcess = executor === undefined;
   if (useIsolatedProcess && !repositoryRoot) throw new TypeError("The isolated worker runtime requires a Git repository root.");
   if (executor !== undefined && typeof executor !== "function") throw new TypeError("Worker executor must be a function.");
-  const runWorker = executor || createWorkerProcessExecutor();
+  const providerBroker = useIsolatedProcess
+    ? async (input, options) => createModelProviderBroker()(input, options)
+    : undefined;
+  const runWorker = executor || createWorkerProcessExecutor({ providerBroker });
   const worktrees = worktreeManager || (repositoryRoot ? new WorktreeManager({ repositoryRoot }) : null);
   const manager = new WorkerManager({
     maxConcurrency,
