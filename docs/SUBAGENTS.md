@@ -39,3 +39,14 @@ Delegation context is capped at 64 KB. A worker task can fail closed if coding i
 ### Stage 6.4 — CLI controls
 
 The interactive and one-shot CLI recognize `/workers` commands for listing tasks, inspecting one task, waiting for completion, and requesting cancellation. Output is intentionally limited to task metadata, a bounded result preview, and an explicit untrusted-result warning; worker context is never printed. Unknown IDs and malformed commands fail safely. Running cancellation is cooperative and the CLI says so. The command handler accepts an injected delegation adapter for embedding and tests. The standalone CLI currently has no worker executor, so it reports controls as not connected rather than pretending to start or control workers. This host-executor wiring is deferred to Stage 6.5.
+
+
+### Stage 6.5 — Isolated worker execution and safety
+
+The standalone delegation adapter now defaults to a Node.js child-process executor. Each worker gets its own Git worktree and task branch, including read-only research/testing/security workers. Coding workers can create files only inside their assigned worktree; research, testing, and security workers receive read-only capability sets. The child process re-checks role capabilities rather than trusting the parent declaration.
+
+The process environment is built from a small allowlist; provider keys and the parent conversation are not copied into child processes. Secret-like prompts/context and sensitive context field names are rejected before IPC. Common sensitive workspace paths (environment files, SSH/AWS credential directories, private keys, credential and secret files) are blocked. Worker stdout/stderr are not forwarded to the CLI, IPC payloads are bounded, and child execution has a hard timeout, cancellation/termination, and unexpected-exit handling. There is no arbitrary shell or network action in the built-in worker operation set.
+
+The CLI is connected to this process runtime. Supported bounded operations are `identity`, `list_files`, `read_file`, and `write_file`; the last is permitted only for the coding role and creates a new file in its isolated worktree. Example: `/workers start coding write_file notes.txt hello`. Use `/workers wait <task-id>` and `/workers <task-id>` to inspect the result. Worktree branches are preserved for review; no merge, push, deploy, publish, or external messaging occurs.
+
+Important limitation: this is a real isolated process/worktree execution layer, not yet an autonomous model-backed coding subagent. The built-in executor runs bounded operations and does not make Gonka requests. Model-backed worker sessions require a separately approved parent-side provider broker so the provider key never enters worker context or logs. There is no OS-level sandbox against a compromised Node runtime or hostile local process; the built-in worker entrypoint is trusted code with a narrow operation set, and path checks do not replace OS sandboxing.
