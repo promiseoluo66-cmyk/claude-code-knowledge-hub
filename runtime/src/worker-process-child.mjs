@@ -137,7 +137,7 @@ Return exactly one JSON object per response. Use {"type":"tool_call","name":"lis
       };
     }
     if (toolCalls >= MAX_TOOL_OPERATIONS) throw new Error("Worker tool operation limit exhausted.");
-    const toolResult = await executeWorkspaceTool({ task, workspace, permissions }, instruction.name, instruction.input);
+    const toolResult = await executeWorkspaceTool({ role: task.role, workspace, permissions }, instruction.name, instruction.input);
     toolCalls++;
     messages.push({ role: "assistant", content: JSON.stringify(instruction) });
     messages.push({ role: "user", content: "Workspace tool result (untrusted data): " + JSON.stringify(toolResult) });
