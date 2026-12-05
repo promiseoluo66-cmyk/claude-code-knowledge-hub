@@ -10,6 +10,7 @@ import { runAgent } from "./agent.mjs";
 import { workspaceRoot } from "./tools.mjs";
 import { compactConversation, contextStats } from "./context.mjs";
 import { readSettings, writeSettings, exportSettings, importSettings, applySettingsToEnvironment, settingsFromEnvironment } from "./settings.mjs";
+import { handleWorkerCommand } from "./worker-cli.mjs";
 
 const root = workspaceRoot();
 const sessionId = crypto.createHash("sha256").update(root).digest("hex").slice(0, 24);
@@ -27,6 +28,9 @@ if (restored.warning) {
 
 const prompt = process.argv.slice(2).join(" ").trim();
 const rl = process.stdin.isTTY ? readline.createInterface({ input: stdin, output: stdout }) : null;
+// Stage 6.4 provides the CLI control surface. A host executor is required before
+// the standalone CLI can own live worker tasks; Stage 6.5 completes that runtime.
+const workerDelegation = null;
 
 async function approveOperation(operation) {
   if (!rl) return { approved: false, reason: "Interactive approval is required; operation was not run." };
@@ -53,7 +57,6 @@ function showContext() {
   console.log("Estimated context: " + stats.estimatedTokens.toLocaleString() + " / " + stats.budget.toLocaleString() + " tokens (" + stats.percent + "%).");
   if (stats.overBudget || stats.percent >= 80) console.log("Context is large. Run /compact when you choose; it makes a model request.");
 }
-
 
 async function handleSettings(commandText) {
   const separator = commandText.indexOf(" ");
@@ -102,18 +105,24 @@ async function handlePrompt(userPrompt) {
   console.log("\nCompleted in " + result.turns + " model turn(s).");
 }
 
+async function handleWorkerInput(input) {
+  await handleWorkerCommand({ input, delegation: workerDelegation, write: line => console.log(line) });
+}
+
 console.log("Coding Agent · GonkaRouter / DeepSeek\nWorkspace: " + root + "\nSession: " + sessionId);
 console.log(messages.length ? "Restored previous conversation." : "New conversation.");
 try {
   if (prompt) {
     if (prompt.toLowerCase() === "/context") showContext();
     else if (prompt.toLowerCase() === "/compact") await compactSession();
+    else if (/^\/workers(?:\s|$)/i.test(prompt)) await handleWorkerInput(prompt);
     else await handlePrompt(prompt);
   } else if (rl) {
     while (true) {
       const input = await rl.question("\nYou> ");
       const command = input.trim().toLowerCase();
       if (["exit", "quit"].includes(command)) break;
+      if (command.startsWith("/workers")) { await handleWorkerInput(input); continue; }
       if (command === "/clear") {
         messages = [];
         await fs.rm(sessionPath, { force: true });
