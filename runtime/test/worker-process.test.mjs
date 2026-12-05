@@ -88,3 +88,35 @@ test("cancels a running child process and bounds child output", async () => {
   setTimeout(() => controller.abort(), 50);
   await assert.rejects(pending, /cancelled/i);
 });
+
+test("rejects secret-bearing prompts and context before IPC", async () => {
+  const executor = createWorkerProcessExecutor({ maxRuntimeMs: 3000 });
+  await assert.rejects(() => executor({
+    task: { id: "secret-task", role: "research", prompt: "Use token ghp_123456789012345678901234567890123456" },
+    context: { action: "identity" },
+    workspace: process.cwd(),
+    permissions: ["workspace_read"]
+  }), /secret-like value/i);
+  await assert.rejects(() => executor({
+    task: { id: "secret-task", role: "research", prompt: "safe prompt" },
+    context: { action: "identity", apiKey: "not-to-be-shared" },
+    workspace: process.cwd(),
+    permissions: ["workspace_read"]
+  }), /sensitive context field/i);
+});
+
+test("refuses to read sensitive files even from an assigned workspace", async () => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), "worker-process-sensitive-"));
+  const executor = createWorkerProcessExecutor({ maxRuntimeMs: 3000 });
+  try {
+    await fs.writeFile(path.join(temp, ".env"), "SERVICE_TOKEN=private");
+    await assert.rejects(() => executor({
+      task: { id: "secret-task", role: "research", prompt: "read config" },
+      context: { action: "read_file", path: ".env" },
+      workspace: temp,
+      permissions: ["workspace_read"]
+    }), /sensitive file access is blocked/i);
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
