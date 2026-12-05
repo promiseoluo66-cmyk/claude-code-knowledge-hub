@@ -1,5 +1,6 @@
 import { WorkerManager, workerRoles } from "./worker-manager.mjs";
 import { WorktreeManager } from "./worktree-manager.mjs";
+import { createWorkerProcessExecutor } from "./worker-process.mjs";
 
 const TOOL_PREFIX = "worker_";
 const MAX_CONTEXT_BYTES = 64 * 1024;
@@ -48,27 +49,33 @@ function assertContextSize(context) {
 }
 
 export function createWorkerDelegation({ executor, repositoryRoot, worktreeManager, maxConcurrency = 2 } = {}) {
-  if (typeof executor !== "function") throw new TypeError("Worker delegation requires an executor function.");
+  const useIsolatedProcess = executor === undefined;
+  if (useIsolatedProcess && !repositoryRoot) throw new TypeError("The isolated worker runtime requires a Git repository root.");
+  if (executor !== undefined && typeof executor !== "function") throw new TypeError("Worker executor must be a function.");
+  const runWorker = executor || createWorkerProcessExecutor();
   const worktrees = worktreeManager || (repositoryRoot ? new WorktreeManager({ repositoryRoot }) : null);
   const manager = new WorkerManager({
     maxConcurrency,
     runner: async ({ task, context, signal }) => {
       let workspace = null;
       let branch = null;
-      if (task.role === "coding") {
-        if (!worktrees) throw new Error("Coding workers require a configured Git repository for worktree isolation.");
+      if (useIsolatedProcess || task.role === "coding") {
+        if (!worktrees) throw new Error("Workers require a configured Git repository for worktree isolation.");
         const record = await worktrees.create({ taskId: task.id, baseRef: context.baseRef || "HEAD" });
         workspace = record.path;
         branch = record.branch;
       }
       const safeContext = { ...context };
       delete safeContext.baseRef;
-      const result = await executor({
+      const permissions = task.role === "coding"
+        ? ["workspace_read", "workspace_write", "local_tests"]
+        : task.role === "testing" ? ["workspace_read", "local_tests"] : ["workspace_read"];
+      const result = await runWorker({
         task,
         context: safeContext,
         signal,
         workspace,
-        permissions: task.role === "coding" ? ["workspace_read", "workspace_write", "local_tests"] : ["workspace_read"]
+        permissions
       });
       return {
         output: result === undefined ? null : result,
