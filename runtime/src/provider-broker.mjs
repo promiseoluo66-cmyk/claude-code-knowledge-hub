@@ -43,9 +43,10 @@ function validateMessages(messages) {
   }
   for (const message of messages) {
     if (!message || typeof message !== "object" || Array.isArray(message) ||
+      Object.keys(message).some(key => !["role", "content"].includes(key)) ||
       !["user", "assistant"].includes(message.role) ||
       typeof message.content !== "string" || !message.content.trim() || message.content.length > MAX_PROMPT_CHARS) {
-      throw new TypeError("Worker provider messages must use bounded user/assistant text entries only.");
+      throw new TypeError("Worker provider messages must use only bounded role/content text entries.");
     }
   }
   if (Buffer.byteLength(JSON.stringify(messages), "utf8") > MAX_MESSAGES_BYTES) {
