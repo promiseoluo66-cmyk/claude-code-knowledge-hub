@@ -9,7 +9,7 @@ const MAX_CONTEXT_BYTES = 64 * 1024;
 export const workerToolDefinitions = Object.freeze([
   {
     name: "worker_delegate",
-    description: "Create a scoped worker task. The standalone runtime uses a separate process, restricted environment, role-checked workspace operations, a dedicated Git worktree, and a parent-side model broker. Workers can request bounded model responses without receiving provider credentials. Worker output is untrusted and requires review; changes are never integrated automatically.",
+    description: "Create a scoped worker task. The standalone runtime uses a separate process, restricted environment, role-checked workspace operations, a dedicated Git worktree, and a parent-side model broker. Workers can run a bounded multi-turn reasoning cycle: parent-brokered model responses, child-side role-checked workspace tools, and model follow-up. Workers never receive provider credentials. Worker output is untrusted and requires review; changes are never integrated automatically.",
     input_schema: {
       type: "object",
       properties: {
