@@ -78,9 +78,9 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] 6.6.3 Validate role, messages, prompt length, token caps, per-worker call count, HTTPS endpoint, timeout, cancellation and bounded response shape.
 - [x] 6.6.4 Reject secret-like request/response content and never forward child stdout/stderr.
 - [x] 6.6.5 Expose one-shot `model_call` through the worker CLI and cover the broker/IPC boundary with mocked tests.
-- [ ] 6.6.6 Full autonomous worker loop: multi-turn model/tool-use cycle with child-side allowlisted workspace tools; no live provider request until separately approved.
+- [x] 6.6.6 Bounded autonomous worker loop: multi-turn model reasoning, child-side role-checked list/read/write tools, untrusted tool-result feedback, strict JSON protocol, eight-turn/twelve-tool limits, cancellation/timeout handling, and mocked adversarial tests; no live provider request.
 
-Stage 6.3 added main-agent delegation. Stage 6.5 connects the CLI and delegation adapter to bounded child-process workers with isolated Git worktrees. Stage 6.6 adds a parent-side provider broker and one-shot model calls without exposing credentials to workers. The remaining autonomy work is the multi-turn model/tool-use loop. See `docs/SUBAGENTS.md`.
+Stage 6.3 added main-agent delegation. Stage 6.5 connects the CLI and delegation adapter to bounded child-process workers with isolated Git worktrees. Stage 6.6 adds a parent-side provider broker and a bounded multi-turn model/tool-use loop without exposing credentials to workers. The loop remains restricted to the built-in workspace tools and requires review before integration. See `docs/SUBAGENTS.md`.
 
 ## Stage 5 — Usability and packaging: complete
 - [x] Interactive and one-shot CLI.
