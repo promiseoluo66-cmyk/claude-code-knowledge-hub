@@ -72,3 +72,22 @@ test("limits each worker to eight provider calls", async () => {
   await assert.rejects(() => broker({ role: "testing", taskId: "budgeted-task", prompt: "ninth request" }), /call budget exhausted/i);
   assert.equal(calls, 8);
 });
+
+
+test("aborts an in-flight broker request when its worker is cancelled", async () => {
+  const controller = new AbortController();
+  let observedSignal;
+  const broker = createModelProviderBroker({
+    apiKey: "parent-secret",
+    timeoutMs: 3000,
+    fetchImpl: (_url, options) => new Promise((_resolve, reject) => {
+      observedSignal = options.signal;
+      options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+    })
+  });
+  const pending = broker({ role: "coding", taskId: "cancelled-worker", prompt: "inspect" }, { signal: controller.signal });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  controller.abort();
+  await assert.rejects(pending, /request failed/i);
+  assert.equal(observedSignal.aborted, true);
+});
