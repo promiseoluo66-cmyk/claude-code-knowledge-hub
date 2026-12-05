@@ -53,8 +53,12 @@ export function createWorkerDelegation({ executor, repositoryRoot, worktreeManag
   const useIsolatedProcess = executor === undefined;
   if (useIsolatedProcess && !repositoryRoot) throw new TypeError("The isolated worker runtime requires a Git repository root.");
   if (executor !== undefined && typeof executor !== "function") throw new TypeError("Worker executor must be a function.");
+  let modelBroker;
   const providerBroker = useIsolatedProcess
-    ? async (input, options) => createModelProviderBroker()(input, options)
+    ? async (input, options) => {
+        modelBroker ||= createModelProviderBroker();
+        return modelBroker(input, options);
+      }
     : undefined;
   const runWorker = executor || createWorkerProcessExecutor({ providerBroker });
   const worktrees = worktreeManager || (repositoryRoot ? new WorktreeManager({ repositoryRoot }) : null);
