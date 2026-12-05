@@ -27,10 +27,10 @@ function byteSize(value) {
 function assertNoSecrets(value, location = "context") {
   if (typeof value === "string") {
     const patterns = [
-      /(?:api[_-]?key|access[_-]?token|secret|password|authorization)\\s*[:=]\\s*[^\\s,;]+/i,
-      /\\bgh[pousr]_[A-Za-z0-9_]{20,}\\b/,
-      /\\bsk-[A-Za-z0-9_-]{20,}\\b/,
-      /\\bBearer\\s+[A-Za-z0-9._~-]{16,}/i,
+      /(?:api[_-]?key|access[_-]?token|secret|password|authorization)\s*[:=]\s*[^\s,;]+/i,
+      /\bgh[pousr]_[A-Za-z0-9_]{20,}\b/,
+      /\bsk-[A-Za-z0-9_-]{20,}\b/,
+      /\bBearer\s+[A-Za-z0-9._~-]{16,}/i,
       /-----BEGIN [A-Z ]*PRIVATE KEY-----/
     ];
     if (patterns.some(pattern => pattern.test(value))) throw new Error("Worker " + location + " contains a secret-like value.");
