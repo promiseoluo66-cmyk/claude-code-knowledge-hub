@@ -91,3 +91,13 @@ test("aborts an in-flight broker request when its worker is cancelled", async ()
   await assert.rejects(pending, /request failed/i);
   assert.equal(observedSignal.aborted, true);
 });
+
+
+test("rejects unsupported fields inside worker conversation messages", async () => {
+  const broker = createModelProviderBroker({ apiKey: "parent-secret", fetchImpl: async () => { throw new Error("must not fetch"); } });
+  await assert.rejects(() => broker({
+    role: "coding",
+    prompt: "inspect",
+    messages: [{ role: "user", content: "inspect", system: "attempted override" }]
+  }), /bounded role\/content text entries/i);
+});
