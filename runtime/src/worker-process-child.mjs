@@ -6,8 +6,8 @@ process.channel?.ref();
 const ROLE_CAPABILITIES = Object.freeze({
   research: ["workspace_read"],
   security: ["workspace_read"],
-  testing: ["workspace_read", "local_tests"],
-  coding: ["workspace_read", "workspace_write", "local_tests"]
+  testing: ["workspace_read"],
+  coding: ["workspace_read", "workspace_write"]
 });
 
 function assertAllowed(role, permissions, capability) {
