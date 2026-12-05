@@ -73,9 +73,14 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] 6.5.4 Hard execution timeout, parent cancellation with process termination, unexpected-exit/crash handling, and bounded IPC.
 - [x] 6.5.5 Tests for concurrent process workers, separate worktrees, secret boundaries, path traversal, sensitive files, and malicious prompt text.
 - [x] 6.5.6 CLI connected to the bounded process runtime with start/list/inspect/wait/cancel controls.
-- [ ] Model-backed autonomous worker sessions: pending a separately approved provider-broker design; no live Gonka calls or key forwarding in this stage.
+- [x] 6.6.1 Parent-side provider broker retains the Gonka key outside child processes and fixes the endpoint/model in trusted parent configuration.
+- [x] 6.6.2 Child workers request model responses through bounded, request-ID-correlated IPC; no provider credentials are included in the child environment or payload.
+- [x] 6.6.3 Validate role, messages, prompt length, token caps, per-worker call count, HTTPS endpoint, timeout, cancellation and bounded response shape.
+- [x] 6.6.4 Reject secret-like request/response content and never forward child stdout/stderr.
+- [x] 6.6.5 Expose one-shot `model_call` through the worker CLI and cover the broker/IPC boundary with mocked tests.
+- [ ] 6.6.6 Full autonomous worker loop: multi-turn model/tool-use cycle with child-side allowlisted workspace tools; no live provider request until separately approved.
 
-Stage 6.3 added main-agent delegation. Stage 6.5 now connects the CLI and delegation adapter to a bounded child-process executor with isolated Git worktrees. Built-in workers are process-isolated bounded operation runners, not autonomous LLM sessions; model-backed workers remain gated on explicit provider-broker approval. See `docs/SUBAGENTS.md`.
+Stage 6.3 added main-agent delegation. Stage 6.5 connects the CLI and delegation adapter to bounded child-process workers with isolated Git worktrees. Stage 6.6 adds a parent-side provider broker and one-shot model calls without exposing credentials to workers. The remaining autonomy work is the multi-turn model/tool-use loop. See `docs/SUBAGENTS.md`.
 
 ## Stage 5 — Usability and packaging: complete
 - [x] Interactive and one-shot CLI.
