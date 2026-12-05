@@ -59,7 +59,7 @@ test("coding worker writes only inside its assigned workspace", async () => {
       context: { action: "write_file", path: "../escape.txt", content: "no" },
       workspace: temp,
       permissions: ["workspace_read", "workspace_write"]
-    }), /outside the assigned workspace/i);
+    }), /escapes the assigned workspace/i);
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
   }
