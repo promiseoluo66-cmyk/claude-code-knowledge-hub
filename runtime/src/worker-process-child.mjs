@@ -52,7 +52,7 @@ async function run(payload) {
       ...(context.messages !== undefined ? { messages: context.messages } : {}),
       ...(context.maxTokens !== undefined ? { maxTokens: context.maxTokens } : {})
     });
-    return { content: result.content, stop_reason: result.stop_reason };
+    return { content: result.content, stop_reason: result.stop_reason, environmentContainsSensitiveNames: Object.keys(process.env).some(key => /API_KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i.test(key)) };
   }
   if (action === "identity") {
     assertAllowed(task.role, permissions, "workspace_read");
