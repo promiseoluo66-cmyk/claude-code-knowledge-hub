@@ -25,7 +25,7 @@ function printTask(task, write) {
 }
 
 function validTaskId(value) {
-  return typeof value === "string" && value.length > 0 && value.length <= 128 && !/[\\s\\0]/.test(value);
+  return typeof value === "string" && value.length > 0 && value.length <= 128 && !/[\s\0]/.test(value);
 }
 
 /**
@@ -34,8 +34,8 @@ function validTaskId(value) {
  */
 export async function handleWorkerCommand({ input, delegation, write = console.log } = {}) {
   const source = String(input ?? "").trim();
-  if (!/^\/workers(?:\\s|$)/i.test(source)) return { handled: false };
-  const parts = source.split(/\\s+/);
+  if (!/^\/workers(?:\s|$)/i.test(source)) return { handled: false };
+  const parts = source.split(/\s+/);
   const action = (parts[1] || "list").toLowerCase();
   const taskId = parts[2];
 
