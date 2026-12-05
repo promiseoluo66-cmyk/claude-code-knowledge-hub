@@ -159,3 +159,19 @@ test("testing workers cannot request coding write capabilities", async () => {
     permissions: ["workspace_read", "workspace_write"]
   }), /exceed the role capability policy/i);
 });
+
+test("blocks secret-like file contents before returning worker results", async () => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), "worker-process-output-secret-"));
+  const executor = createWorkerProcessExecutor({ maxRuntimeMs: 3000 });
+  try {
+    await fs.writeFile(path.join(temp, "app-config.txt"), "API_KEY=opaque-test-value");
+    await assert.rejects(() => executor({
+      task: { id: "output-secret", role: "research", prompt: "read config" },
+      context: { action: "read_file", path: "app-config.txt" },
+      workspace: temp,
+      permissions: ["workspace_read"]
+    }), /secret-like value/i);
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
