@@ -57,7 +57,7 @@ test("cancels a worker and explains cooperative cancellation", async () => {
   await handleWorkerCommand({ input: "/workers cancel task-123", delegation, write: line => lines.push(line) });
   assert.deepEqual(delegation.calls, [["cancel", "task-123"]]);
   assert.match(lines.join("\n"), /cancellation requested/i);
-  assert.match(lines.join("\n"), /cooperative/i);
+  assert.match(lines.join("\n"), /terminated/i);
 });
 
 test("rejects malformed commands and unknown task IDs without calling controls", async () => {
