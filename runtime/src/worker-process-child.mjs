@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 const MAX_CONTENT_BYTES = 64 * 1024;
+process.channel?.ref();
 const ROLE_CAPABILITIES = Object.freeze({
   research: ["workspace_read"],
   security: ["workspace_read"],
