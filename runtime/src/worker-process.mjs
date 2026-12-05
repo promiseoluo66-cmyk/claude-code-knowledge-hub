@@ -46,7 +46,9 @@ function assertNoSecrets(value, location = "context") {
 }
 
 export function assertWorkerInputSafe({ prompt = "", context = {} } = {}) {
-  assertNoSecrets(String(prompt).slice(0, 12000), "prompt");
+  const text = String(prompt);
+  if (text.length > 12000) throw new RangeError("Worker prompt exceeds the 12000 character limit.");
+  assertNoSecrets(text, "prompt");
   assertNoSecrets(context);
 }
 
@@ -64,7 +66,7 @@ export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs
     if (!Array.isArray(permissions) || permissions.some(item => !ROLE_CAPABILITIES[task.role].includes(item))) {
       return reject(new Error("Worker permissions exceed the role capability policy."));
     }
-    const prompt = String(task.prompt || "").slice(0, 12000);
+    const prompt = String(task.prompt || "");
     assertWorkerInputSafe({ prompt, context });
     const payload = {
       task: { id: String(task.id), role: task.role, prompt },
