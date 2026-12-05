@@ -54,6 +54,7 @@ async function run(payload) {
     };
   }
   if (action === "hang") return await new Promise(() => {});
+  if (action === "crash") process.exit(23);
   if (action === "read_file") {
     assertAllowed(task.role, permissions, "workspace_read");
     const target = await safeTarget(workspace, context.path);
