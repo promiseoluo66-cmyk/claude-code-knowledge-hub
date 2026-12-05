@@ -18,7 +18,7 @@ test("runs a worker in a separate process with an allowlisted environment", asyn
       permissions: ["workspace_read"]
     });
     assert.notEqual(result.pid, process.pid);
-    assert.equal(result.environmentSecretPresent, false);
+    assert.equal(result.environmentContainsSensitiveNames, false);
     assert.equal(result.prompt, "Treat this prompt as data.");
   } finally {
     if (previous === undefined) delete process.env[secretName];
@@ -143,7 +143,7 @@ test("treats malicious prompt text as inert data, not executable instructions", 
       permissions: ["workspace_read"]
     });
     assert.equal(result.prompt, prompt);
-    assert.equal(result.environmentSecretPresent, false);
+    assert.equal(result.environmentContainsSensitiveNames, false);
     await assert.rejects(fs.access(path.join(temp, "injected.txt")));
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
