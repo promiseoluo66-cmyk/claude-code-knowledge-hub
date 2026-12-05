@@ -11,6 +11,7 @@ import { workspaceRoot } from "./tools.mjs";
 import { compactConversation, contextStats } from "./context.mjs";
 import { readSettings, writeSettings, exportSettings, importSettings, applySettingsToEnvironment, settingsFromEnvironment } from "./settings.mjs";
 import { handleWorkerCommand } from "./worker-cli.mjs";
+import { createWorkerDelegation } from "./worker-delegation.mjs";
 
 const root = workspaceRoot();
 const sessionId = crypto.createHash("sha256").update(root).digest("hex").slice(0, 24);
@@ -28,9 +29,9 @@ if (restored.warning) {
 
 const prompt = process.argv.slice(2).join(" ").trim();
 const rl = process.stdin.isTTY ? readline.createInterface({ input: stdin, output: stdout }) : null;
-// Stage 6.4 provides the CLI control surface. A host executor is required before
-// the standalone CLI can own live worker tasks; Stage 6.5 completes that runtime.
-const workerDelegation = null;
+// The standalone CLI now uses the isolated process executor and per-task Git worktrees.
+// No provider API key or parent conversation is passed into worker processes.
+const workerDelegation = createWorkerDelegation({ repositoryRoot: root });
 
 async function approveOperation(operation) {
   if (!rl) return { approved: false, reason: "Interactive approval is required; operation was not run." };
