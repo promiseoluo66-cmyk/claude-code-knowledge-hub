@@ -67,7 +67,7 @@ export async function handleWorkerCommand({ input, delegation, write = console.l
       (["read_file", "write_file"].includes(operation) && !filePath) ||
       (operation === "write_file" && !fileContent) ||
       (operation === "model_call" && !modelPrompt.trim())) {
-      write("Usage: /workers start <role> <identity|list_files|read_file|write_file> [path] [content]");
+      write("Usage: /workers start <role> <identity|list_files|read_file|write_file|model_call> [path] [content or prompt]");
       write("Supported actions are identity, list_files, read_file, write_file, and model_call. Shell commands are not supported.");
       return { handled: true };
     }
