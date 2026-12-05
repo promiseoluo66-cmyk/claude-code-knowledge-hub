@@ -117,6 +117,8 @@ export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs
       if (!message || typeof message !== "object" || byteSize(message) > MAX_MESSAGE_BYTES) {
         terminate("Worker returned an invalid or oversized IPC message.");
       } else if (message.type === "result") {
+        try { assertNoSecrets(message.result, "result"); }
+        catch { terminate("Worker result contained secret-like data and was blocked."); return; }
         finish(null, { ...message.result, pid: child.pid });
         try { child.kill("SIGTERM"); } catch {}
       } else if (message.type === "error") {
