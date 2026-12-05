@@ -66,10 +66,10 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] 6.1 Worker lifecycle foundation: task IDs, research/coding/testing/security roles, independent JSON contexts, queued/running/terminal status, list/get/wait/cancel, bounded concurrency, and failure capture.
 - [x] 6.2 Workspace isolation: separate Git worktrees and task-specific branches outside the source repository; safe cleanup refuses dirty worktrees unless discard is explicitly requested.
 - [x] 6.3 Delegation: main agent exposes scoped worker delegate/get/list/wait/cancel tools, creates isolated task contexts, routes results to orchestrator review, and gives coding tasks dedicated worktrees.
-- [ ] 6.4 CLI controls: inspect, monitor, and cancel workers.
+- [x] 6.4 CLI controls: `/workers` list, inspect, wait/monitor, and cooperative cancellation commands; bounded result previews and no context disclosure.
 - [ ] 6.5 Security and reliability: prompt injection, secret filtering, tool allowlists, timeouts, concurrent execution, cleanup, and failure recovery.
 
-Stage 6.3 adds the main-agent delegation interface and requires a host-supplied worker executor. The adapter does not itself launch a second model session; the CLI controls and hardened worker execution are addressed in 6.4 and 6.5. Running cancellation remains cooperative until process isolation is implemented. See `docs/SUBAGENTS.md`.
+Stage 6.3 adds the main-agent delegation interface and requires a host-supplied worker executor. Stage 6.4 adds CLI controls, but the standalone CLI reports them as not connected until a safe host executor is wired in Stage 6.5. Running cancellation remains cooperative until process isolation is implemented. See `docs/SUBAGENTS.md`.
 
 ## Stage 5 — Usability and packaging: complete
 - [x] Interactive and one-shot CLI.
