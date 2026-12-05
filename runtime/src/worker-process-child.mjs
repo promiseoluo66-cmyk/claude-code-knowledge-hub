@@ -49,7 +49,7 @@ async function run(payload) {
     assertAllowed(task.role, permissions, "workspace_read");
     return {
       pid: process.pid,
-      environmentSecretPresent: Object.keys(process.env).some(key => /API_KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i.test(key)),
+      environmentContainsSensitiveNames: Object.keys(process.env).some(key => /API_KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i.test(key)),
       prompt: task.prompt
     };
   }
