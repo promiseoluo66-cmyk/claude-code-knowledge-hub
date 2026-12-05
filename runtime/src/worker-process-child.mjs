@@ -45,6 +45,15 @@ async function run(payload) {
   if (!task || !ROLE_CAPABILITIES[task.role] || !Array.isArray(permissions)) throw new Error("Invalid worker task envelope.");
   for (const permission of permissions) assertAllowed(task.role, permissions, permission);
   const action = context?.action;
+  if (action === "model_call") {
+    assertAllowed(task.role, permissions, "workspace_read");
+    const result = await requestProviderModel({
+      prompt: typeof context.prompt === "string" ? context.prompt : task.prompt,
+      ...(context.messages !== undefined ? { messages: context.messages } : {}),
+      ...(context.maxTokens !== undefined ? { maxTokens: context.maxTokens } : {})
+    });
+    return { content: result.content, stop_reason: result.stop_reason };
+  }
   if (action === "identity") {
     assertAllowed(task.role, permissions, "workspace_read");
     return {
@@ -80,7 +89,35 @@ async function run(payload) {
   throw new Error("Unsupported worker action. No arbitrary shell or network action is available.");
 }
 
-process.once("message", async message => {
+let requestSequence = 0;
+const providerWaiters = new Map();
+let runStarted = false;
+
+function requestProviderModel(input) {
+  if (!process.send || !process.connected) return Promise.reject(new Error("Parent provider broker is unavailable."));
+  const requestId = "provider-" + (++requestSequence);
+  return new Promise((resolve, reject) => {
+    providerWaiters.set(requestId, { resolve, reject });
+    process.send({ type: "provider_request", requestId, input }, error => {
+      if (error) {
+        providerWaiters.delete(requestId);
+        reject(new Error("Could not request a provider response."));
+      }
+    });
+  });
+}
+
+process.on("message", async message => {
+  if (message?.type === "provider_response") {
+    const waiter = providerWaiters.get(message.requestId);
+    if (!waiter) return;
+    providerWaiters.delete(message.requestId);
+    if (message.error) waiter.reject(new Error(String(message.error).slice(0, 500)));
+    else waiter.resolve(message.result);
+    return;
+  }
+  if (runStarted) return;
+  runStarted = true;
   if (!message || message.type !== "run" || !message.payload) {
     if (process.send) process.send({ type: "error", error: "Invalid worker IPC request." });
     process.disconnect();
@@ -90,6 +127,8 @@ process.once("message", async message => {
     const result = await run(message.payload);
     if (process.send) process.send({ type: "result", result }, () => process.disconnect());
   } catch (error) {
+    for (const waiter of providerWaiters.values()) waiter.reject(new Error("Worker stopped."));
+    providerWaiters.clear();
     if (process.send) process.send({ type: "error", error: error.message }, () => process.disconnect());
   }
 });
