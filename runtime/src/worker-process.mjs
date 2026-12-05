@@ -127,9 +127,6 @@ export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs
     child.once("exit", (code, exitSignal) => {
       if (!settled) finish(new Error("Worker process exited unexpectedly (code " + code + ", signal " + exitSignal + ")."));
     });
-    child.once("disconnect", () => {
-      if (!settled) finish(new Error("Worker IPC channel closed before a result was received."));
-    });
     child.send({ type: "run", payload }, error => {
       if (error) finish(new Error("Could not send worker task over IPC: " + error.message));
     });
