@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { handleWorkerCommand } from "../src/worker-cli.mjs";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { createWorkerDelegation } from "../src/worker-delegation.mjs";
+import { WorktreeManager } from "../src/worktree-manager.mjs";
+
+const execFileAsync = promisify(execFile);
 
 function createFakeDelegation() {
   const tasks = [
@@ -106,4 +115,43 @@ test("rejects unsupported worker start actions", async () => {
   await handleWorkerCommand({ input: "/workers start research shell rm -rf .", delegation, write: line => lines.push(line) });
   assert.equal(calls.length, 0);
   assert.match(lines.join("\\n"), /Supported actions/);
+});
+
+test("CLI start and wait execute a real isolated worker process end to end", async () => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), "worker-cli-e2e-"));
+  const repositoryRoot = path.join(temp, "repo");
+  await fs.mkdir(repositoryRoot);
+  await execFileAsync("git", ["init", "-b", "main"], { cwd: repositoryRoot });
+  await execFileAsync("git", ["config", "user.name", "Test"], { cwd: repositoryRoot });
+  await execFileAsync("git", ["config", "user.email", "test@example.invalid"], { cwd: repositoryRoot });
+  await fs.writeFile(path.join(repositoryRoot, "README.md"), "base\\n");
+  await execFileAsync("git", ["add", "README.md"], { cwd: repositoryRoot });
+  await execFileAsync("git", ["commit", "-m", "initial"], { cwd: repositoryRoot });
+  try {
+    const delegation = createWorkerDelegation({
+      repositoryRoot,
+      worktreeManager: new WorktreeManager({ repositoryRoot, worktreeRoot: path.join(temp, "workers") })
+    });
+    const startLines = [];
+    await handleWorkerCommand({
+      input: "/workers start research identity",
+      delegation,
+      write: line => startLines.push(line)
+    });
+    const task = delegation.list()[0];
+    assert.ok(task);
+    const waitLines = [];
+    await handleWorkerCommand({
+      input: "/workers wait " + task.id,
+      delegation,
+      write: line => waitLines.push(line)
+    });
+    const completed = delegation.get(task.id);
+    assert.equal(completed.status, "completed");
+    assert.notEqual(completed.result.output.pid, process.pid);
+    assert.match(waitLines.join("\\n"), /completed/);
+    await delegation.worktrees.remove(task.id);
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
 });
