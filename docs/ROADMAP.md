@@ -67,7 +67,13 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] 6.2 Workspace isolation: separate Git worktrees and task-specific branches outside the source repository; safe cleanup refuses dirty worktrees unless discard is explicitly requested.
 - [x] 6.3 Delegation: main agent exposes scoped worker delegate/get/list/wait/cancel tools, creates isolated task contexts, routes results to orchestrator review, and gives coding tasks dedicated worktrees.
 - [x] 6.4 CLI controls: `/workers` list, inspect, wait/monitor, process termination on cancellation; bounded result previews and no context disclosure.
-- [x] 6.5.1 Separate child processes and task-specific Git worktrees for all built-in worker roles.\n- [x] 6.5.2 Child-side role capability checks; research/testing/security are read-only and coding is workspace-write only.\n- [x] 6.5.3 Allowlisted child environment, secret-like prompt/context rejection, sensitive-file path blocking, and no worker stdout/stderr forwarding.\n- [x] 6.5.4 Hard execution timeout, parent cancellation with process termination, unexpected-exit/crash handling, and bounded IPC.\n- [x] 6.5.5 Tests for concurrent process workers, separate worktrees, secret boundaries, path traversal, sensitive files, and malicious prompt text.\n- [x] 6.5.6 CLI connected to the bounded process runtime with start/list/inspect/wait/cancel controls.\n- [ ] Model-backed autonomous worker sessions: pending a separately approved provider-broker design; no live Gonka calls or key forwarding in this stage.
+- [x] 6.5.1 Separate child processes and task-specific Git worktrees for all built-in worker roles.
+- [x] 6.5.2 Child-side role capability checks; research/testing/security are read-only and coding is workspace-write only.
+- [x] 6.5.3 Allowlisted child environment, secret-like prompt/context rejection, sensitive-file path blocking, and no worker stdout/stderr forwarding.
+- [x] 6.5.4 Hard execution timeout, parent cancellation with process termination, unexpected-exit/crash handling, and bounded IPC.
+- [x] 6.5.5 Tests for concurrent process workers, separate worktrees, secret boundaries, path traversal, sensitive files, and malicious prompt text.
+- [x] 6.5.6 CLI connected to the bounded process runtime with start/list/inspect/wait/cancel controls.
+- [ ] Model-backed autonomous worker sessions: pending a separately approved provider-broker design; no live Gonka calls or key forwarding in this stage.
 
 Stage 6.3 added main-agent delegation. Stage 6.5 now connects the CLI and delegation adapter to a bounded child-process executor with isolated Git worktrees. Built-in workers are process-isolated bounded operation runners, not autonomous LLM sessions; model-backed workers remain gated on explicit provider-broker approval. See `docs/SUBAGENTS.md`.
 
