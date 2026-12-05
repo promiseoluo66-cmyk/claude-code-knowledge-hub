@@ -20,6 +20,10 @@ async function safeTarget(root, relative, { write = false } = {}) {
   if (typeof relative !== "string" || !relative || path.isAbsolute(relative)) throw new Error("Workspace path must be relative.");
   const target = path.resolve(root, relative);
   if (target !== root && !target.startsWith(root + path.sep)) throw new Error("Path escapes the assigned workspace.");
+  const relativePath = path.relative(root, target);
+  if (relativePath.split(path.sep).some(part =>
+    /^\.env(?:\..*)?$|^\.ssh$|^\.aws$|^\.netrc$|^\.npmrc$|^id_(?:rsa|ed25519)$|^credentials(?:\..*)?$|^secrets?(?:\..*)?$|\.(?:pem|key)$/i.test(part)
+  )) throw new Error("Sensitive file access is blocked for worker processes.");
   const parts = path.relative(root, target).split(path.sep).filter(Boolean);
   let current = root;
   for (const part of parts) {
