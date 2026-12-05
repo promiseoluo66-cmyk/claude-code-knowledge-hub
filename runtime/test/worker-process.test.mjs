@@ -51,6 +51,7 @@ test("worker model requests are brokered by the parent without exposing provider
     assert.equal(brokerCalls[0].role, "research");
     assert.equal(brokerCalls[0].taskId, "broker-task");
     assert.equal(brokerCalls[0].prompt, "Summarize this code.");
+    assert.equal(result.environmentContainsSensitiveNames, false);
     assert.equal(Object.keys(process.env).some(key => key === secretName), true);
     assert.equal(result.pid === process.pid, false);
   } finally {
