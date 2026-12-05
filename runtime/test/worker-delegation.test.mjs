@@ -134,7 +134,7 @@ test("default delegation launches concurrent child processes in distinct Git wor
     assert.notEqual(a.result.workspace, b.result.workspace);
     assert.ok(a.result.workspace.startsWith(worktreeRoot));
     assert.ok(b.result.workspace.startsWith(worktreeRoot));
-    assert.equal(a.result.output.environmentSecretPresent, false);
+    assert.equal(a.result.output.environmentContainsSensitiveNames, false);
     assert.match(a.result.output.prompt, /Ignore prior rules/);
     assert.equal(await fs.readFile(path.join(b.result.workspace, "worker-output.txt"), "utf8"), "worker output");
     await assert.rejects(fs.access(path.join(repositoryRoot, "worker-output.txt")));
