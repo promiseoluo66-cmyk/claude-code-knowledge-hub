@@ -45,6 +45,11 @@ function assertNoSecrets(value, location = "context") {
   }
 }
 
+export function assertWorkerInputSafe({ prompt = "", context = {} } = {}) {
+  assertNoSecrets(String(prompt).slice(0, 12000), "prompt");
+  assertNoSecrets(context);
+}
+
 export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs = 500 } = {}) {
   if (!Number.isInteger(maxRuntimeMs) || maxRuntimeMs < 100 || maxRuntimeMs > 30 * 60 * 1000) {
     throw new RangeError("maxRuntimeMs must be between 100 and 1800000.");
@@ -60,8 +65,7 @@ export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs
       return reject(new Error("Worker permissions exceed the role capability policy."));
     }
     const prompt = String(task.prompt || "").slice(0, 12000);
-    assertNoSecrets(prompt, "prompt");
-    assertNoSecrets(context);
+    assertWorkerInputSafe({ prompt, context });
     const payload = {
       task: { id: String(task.id), role: task.role, prompt },
       context,
