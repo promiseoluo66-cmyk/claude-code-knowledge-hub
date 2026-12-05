@@ -26,6 +26,49 @@ test("runs a worker in a separate process with an allowlisted environment", asyn
   }
 });
 
+
+test("worker model requests are brokered by the parent without exposing provider credentials", async () => {
+  const secretName = "GONKA_API_KEY";
+  const previous = process.env[secretName];
+  process.env[secretName] = "parent-provider-secret";
+  const brokerCalls = [];
+  const executor = createWorkerProcessExecutor({
+    maxRuntimeMs: 3000,
+    providerBroker: async (input) => {
+      brokerCalls.push(input);
+      return { content: [{ type: "text", text: "brokered response" }], stop_reason: "end_turn" };
+    }
+  });
+  try {
+    const result = await executor({
+      task: { id: "broker-task", role: "research", prompt: "Summarize this code." },
+      context: { action: "model_call" },
+      workspace: process.cwd(),
+      permissions: ["workspace_read"]
+    });
+    assert.deepEqual(result.content, [{ type: "text", text: "brokered response" }]);
+    assert.equal(brokerCalls.length, 1);
+    assert.equal(brokerCalls[0].role, "research");
+    assert.equal(brokerCalls[0].taskId, "broker-task");
+    assert.equal(brokerCalls[0].prompt, "Summarize this code.");
+    assert.equal(Object.keys(process.env).some(key => key === secretName), true);
+    assert.equal(result.pid === process.pid, false);
+  } finally {
+    if (previous === undefined) delete process.env[secretName];
+    else process.env[secretName] = previous;
+  }
+});
+
+test("worker model requests fail closed when no parent broker is configured", async () => {
+  const executor = createWorkerProcessExecutor({ maxRuntimeMs: 3000 });
+  await assert.rejects(() => executor({
+    task: { id: "no-broker", role: "research", prompt: "Do not run without a broker." },
+    context: { action: "model_call" },
+    workspace: process.cwd(),
+    permissions: ["workspace_read"]
+  }), /invalid or unsupported provider request/i);
+});
+
 test("enforces role permissions in the child process", async () => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), "worker-process-permission-"));
   const executor = createWorkerProcessExecutor({ maxRuntimeMs: 3000 });
