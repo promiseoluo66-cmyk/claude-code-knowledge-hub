@@ -53,7 +53,7 @@ export async function handleWorkerCommand({ input, delegation, write = console.l
     return { handled: true };
   }
 
-  if (action === "list" && parts.length === 2) {
+  if (action === "list" && (parts.length === 1 || parts.length === 2)) {
     const tasks = delegation.list();
     if (!tasks.length) write("No worker tasks in this session.");
     else {
