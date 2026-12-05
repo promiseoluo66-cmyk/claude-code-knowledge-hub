@@ -144,3 +144,26 @@ test("default delegation launches concurrent child processes in distinct Git wor
     await fs.rm(temp, { recursive: true, force: true });
   }
 });
+
+test("a crashed worker is marked failed and later workers can still execute", async () => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), "worker-crash-recovery-"));
+  const repositoryRoot = path.join(temp, "repo");
+  await fs.mkdir(repositoryRoot);
+  await execFileAsync("git", ["init", "-b", "main"], { cwd: repositoryRoot });
+  await execFileAsync("git", ["config", "user.name", "Test"], { cwd: repositoryRoot });
+  await execFileAsync("git", ["config", "user.email", "test@example.invalid"], { cwd: repositoryRoot });
+  await fs.writeFile(path.join(repositoryRoot, "README.md"), "base\\n");
+  await execFileAsync("git", ["add", "README.md"], { cwd: repositoryRoot });
+  await execFileAsync("git", ["commit", "-m", "initial"], { cwd: repositoryRoot });
+  try {
+    const delegation = createWorkerDelegation({ repositoryRoot, worktreeManager: new WorktreeManager({ repositoryRoot, worktreeRoot: path.join(temp, "workers") }) });
+    const crashed = await delegation.executeTool("worker_delegate", { role: "research", prompt: "crash", context: { action: "crash" } });
+    assert.equal((await delegation.wait(crashed.id)).status, "failed");
+    const recovered = await delegation.executeTool("worker_delegate", { role: "research", prompt: "recover", context: { action: "identity" } });
+    assert.equal((await delegation.wait(recovered.id)).status, "completed");
+    await delegation.worktrees.remove(crashed.id);
+    await delegation.worktrees.remove(recovered.id);
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
