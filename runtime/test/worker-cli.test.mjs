@@ -177,3 +177,26 @@ test("CLI start and wait execute a real isolated worker process end to end", asy
     await fs.rm(temp, { recursive: true, force: true });
   }
 });
+
+
+test("starts a multi-turn autonomous worker with the supplied task prompt", async () => {
+  const calls = [];
+  const delegation = {
+    executeTool: async (name, input) => {
+      calls.push([name, input]);
+      return { id: "autonomous-worker", role: input.role, status: "running" };
+    },
+    list: () => [], get: () => null, wait: async () => null, cancel: () => false
+  };
+  const lines = [];
+  await handleWorkerCommand({
+    input: "/workers start coding agent_loop Create a small README and verify it",
+    delegation,
+    write: line => lines.push(line)
+  });
+  assert.equal(calls[0][0], "worker_delegate");
+  assert.equal(calls[0][1].role, "coding");
+  assert.equal(calls[0][1].prompt, "Create a small README and verify it");
+  assert.equal(calls[0][1].context.action, "agent_loop");
+  assert.match(lines.join("\\n"), /autonomous-worker/);
+});
