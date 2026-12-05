@@ -149,3 +149,13 @@ test("treats malicious prompt text as inert data, not executable instructions", 
     await fs.rm(temp, { recursive: true, force: true });
   }
 });
+
+test("testing workers cannot request coding write capabilities", async () => {
+  const executor = createWorkerProcessExecutor({ maxRuntimeMs: 3000 });
+  await assert.rejects(() => executor({
+    task: { id: "role-test", role: "testing", prompt: "try write" },
+    context: { action: "identity" },
+    workspace: process.cwd(),
+    permissions: ["workspace_read", "workspace_write"]
+  }), /exceed the role capability policy/i);
+});
