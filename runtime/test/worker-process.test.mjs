@@ -170,7 +170,7 @@ test("blocks secret-like file contents before returning worker results", async (
       context: { action: "read_file", path: "app-config.txt" },
       workspace: temp,
       permissions: ["workspace_read"]
-    }), /secret-like value/i);
+    }), /secret-like data/i);
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
   }
