@@ -52,7 +52,7 @@ export function assertWorkerInputSafe({ prompt = "", context = {} } = {}) {
   assertNoSecrets(context);
 }
 
-export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs = 500 } = {}) {
+export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs = 500, providerBroker } = {}) {
   if (!Number.isInteger(maxRuntimeMs) || maxRuntimeMs < 100 || maxRuntimeMs > 30 * 60 * 1000) {
     throw new RangeError("maxRuntimeMs must be between 100 and 1800000.");
   }
@@ -87,12 +87,15 @@ export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs
     });
     let settled = false;
     let timeout;
+    const providerAbort = new AbortController();
+    const pendingProviderRequests = new Set();
     let killTimer;
 
     const cleanup = () => {
       clearTimeout(timeout);
       clearTimeout(killTimer);
       signal?.removeEventListener("abort", onAbort);
+      providerAbort.abort();
       if (child.connected) child.disconnect();
     };
     const finish = (error, result) => {
@@ -122,6 +125,36 @@ export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs
     child.on("message", message => {
       if (!message || typeof message !== "object" || byteSize(message) > MAX_MESSAGE_BYTES) {
         terminate("Worker returned an invalid or oversized IPC message.");
+      } else if (message.type === "provider_request") {
+        const requestId = message.requestId;
+        const input = message.input;
+        if (!providerBroker || typeof requestId !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(requestId) ||
+          !input || typeof input !== "object" || Array.isArray(input) ||
+          Object.keys(input).some(key => !["prompt", "messages", "maxTokens"].includes(key)) ||
+          pendingProviderRequests.has(requestId)) {
+          terminate("Worker sent an invalid or unsupported provider request.");
+          return;
+        }
+        pendingProviderRequests.add(requestId);
+        Promise.resolve().then(() => providerBroker({
+          ...input,
+          role: task.role,
+          taskId: task.id
+        }, { signal: providerAbort.signal })).then(result => {
+          pendingProviderRequests.delete(requestId);
+          if (!settled && child.connected) {
+            if (byteSize(result) > MAX_MESSAGE_BYTES) {
+              terminate("Provider response exceeded the worker IPC limit.");
+              return;
+            }
+            child.send({ type: "provider_response", requestId, result });
+          }
+        }).catch(error => {
+          pendingProviderRequests.delete(requestId);
+          if (!settled && child.connected) {
+            child.send({ type: "provider_response", requestId, error: String(error?.message || "Provider request failed.").slice(0, 500) });
+          }
+        });
       } else if (message.type === "result") {
         try { assertNoSecrets(message.result, "result"); }
         catch { terminate("Worker result contained secret-like data and was blocked."); return; }
