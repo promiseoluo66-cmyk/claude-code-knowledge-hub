@@ -20,7 +20,7 @@ test("keeps the provider key in the parent and sends a bounded non-streaming req
     }
   });
   const result = await broker({ role: "research", prompt: "Summarize the file", messages: [{ role: "user", content: "Inspect README" }] });
-  assert.deepEqual(result, { content: [{ type: "text", text: "worker answer" }] });
+  assert.deepEqual(result, { content: [{ type: "text", text: "worker answer" }], stop_reason: null });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://api.gonkarouter.io/v1/messages");
   assert.equal(calls[0].options.headers["x-api-key"], "parent-only-secret");
