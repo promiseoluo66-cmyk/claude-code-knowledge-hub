@@ -1,0 +1,113 @@
+import { fork } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const CHILD_ENTRY = fileURLToPath(new URL("./worker-process-child.mjs", import.meta.url));
+const SAFE_ENV = new Set(["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "SystemRoot", "WINDIR", "LANG", "LC_ALL", "CI", "NODE_ENV"]);
+const MAX_MESSAGE_BYTES = 128 * 1024;
+const ROLE_CAPABILITIES = Object.freeze({
+  research: ["workspace_read"],
+  security: ["workspace_read"],
+  testing: ["workspace_read", "local_tests"],
+  coding: ["workspace_read", "workspace_write", "local_tests"]
+});
+
+function safeEnvironment(source) {
+  const result = {};
+  for (const [key, value] of Object.entries(source || {})) {
+    if (SAFE_ENV.has(key) && typeof value === "string") result[key] = value;
+  }
+  return result;
+}
+
+function byteSize(value) {
+  return Buffer.byteLength(JSON.stringify(value), "utf8");
+}
+
+export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs = 500 } = {}) {
+  if (!Number.isInteger(maxRuntimeMs) || maxRuntimeMs < 100 || maxRuntimeMs > 30 * 60 * 1000) {
+    throw new RangeError("maxRuntimeMs must be between 100 and 1800000.");
+  }
+  if (!Number.isInteger(killGraceMs) || killGraceMs < 10 || killGraceMs > 10000) {
+    throw new RangeError("killGraceMs must be between 10 and 10000.");
+  }
+
+  return ({ task, context = {}, workspace, permissions = [], signal } = {}) => new Promise((resolve, reject) => {
+    if (!task || !ROLE_CAPABILITIES[task.role]) return reject(new TypeError("Unsupported worker role."));
+    if (typeof workspace !== "string" || !path.isAbsolute(workspace)) return reject(new TypeError("Worker requires an absolute assigned workspace."));
+    if (!Array.isArray(permissions) || permissions.some(item => !ROLE_CAPABILITIES[task.role].includes(item))) {
+      return reject(new Error("Worker permissions exceed the role capability policy."));
+    }
+    const payload = {
+      task: { id: String(task.id), role: task.role, prompt: String(task.prompt || "").slice(0, 12000) },
+      context,
+      workspace: path.resolve(workspace),
+      permissions: [...permissions]
+    };
+    if (byteSize(payload) > MAX_MESSAGE_BYTES) return reject(new Error("Worker request exceeds the 128 KB IPC limit."));
+    if (signal?.aborted) return reject(new Error("Worker cancelled before process start."));
+
+    const child = fork(CHILD_ENTRY, [], {
+      cwd: payload.workspace,
+      env: safeEnvironment(process.env),
+      execArgv: [],
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+      serialization: "json",
+      windowsHide: true
+    });
+    let settled = false;
+    let timeout;
+    let killTimer;
+
+    const cleanup = () => {
+      clearTimeout(timeout);
+      clearTimeout(killTimer);
+      signal?.removeEventListener("abort", onAbort);
+      if (child.connected) child.disconnect();
+    };
+    const finish = (error, result) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) reject(error);
+      else resolve(result);
+    };
+    const terminate = reason => {
+      if (settled) return;
+      finish(new Error(reason));
+      try { child.kill("SIGTERM"); } catch {}
+      killTimer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) {
+          try { child.kill("SIGKILL"); } catch {}
+        }
+      }, killGraceMs);
+      killTimer.unref?.();
+    };
+    const onAbort = () => terminate("Worker cancelled by the parent.");
+    signal?.addEventListener("abort", onAbort, { once: true });
+    timeout = setTimeout(() => terminate("Worker timed out after " + maxRuntimeMs + " ms."), maxRuntimeMs);
+    timeout.unref?.();
+
+    child.once("error", error => finish(new Error("Worker process failed to start: " + error.message)));
+    child.on("message", message => {
+      if (!message || typeof message !== "object" || byteSize(message) > MAX_MESSAGE_BYTES) {
+        terminate("Worker returned an invalid or oversized IPC message.");
+      } else if (message.type === "result") {
+        finish(null, { ...message.result, pid: child.pid });
+        try { child.kill("SIGTERM"); } catch {}
+      } else if (message.type === "error") {
+        finish(new Error(String(message.error || "Worker execution failed.").slice(0, 1000)));
+        try { child.kill("SIGTERM"); } catch {}
+      }
+    });
+    child.once("exit", (code, exitSignal) => {
+      if (!settled) finish(new Error("Worker process exited unexpectedly (code " + code + ", signal " + exitSignal + ")."));
+    });
+    child.once("disconnect", () => {
+      if (!settled) finish(new Error("Worker IPC channel closed before a result was received."));
+    });
+    child.send({ type: "run", payload }, error => {
+      if (error) finish(new Error("Could not send worker task over IPC: " + error.message));
+    });
+  });
+}
