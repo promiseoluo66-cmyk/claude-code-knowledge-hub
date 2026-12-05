@@ -107,7 +107,7 @@ export async function handleWorkerCommand({ input, delegation, write = console.l
     }
     const cancelled = delegation.cancel(taskId);
     write(cancelled
-      ? "Cancellation requested for " + taskId + ". Running cancellation is cooperative; the worker must observe its abort signal."
+      ? "Cancellation requested for " + taskId + ". The isolated child process is terminated; injected host executors may use cooperative cancellation."
       : "Cancellation was not accepted. The task may already be terminal.");
     return { handled: true };
   }
