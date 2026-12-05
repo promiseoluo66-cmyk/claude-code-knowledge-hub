@@ -58,3 +58,17 @@ test("blocks provider responses containing secret-like values", async () => {
   });
   await assert.rejects(() => broker({ role: "security", prompt: "inspect", messages: [{ role: "user", content: "inspect" }] }), /secret-like/i);
 });
+
+
+test("limits each worker to eight provider calls", async () => {
+  let calls = 0;
+  const broker = createModelProviderBroker({
+    apiKey: "parent-secret",
+    fetchImpl: async () => { calls++; return response({ content: [{ type: "text", text: "ok" }] }); }
+  });
+  for (let index = 0; index < 8; index++) {
+    await broker({ role: "testing", taskId: "budgeted-task", prompt: "run one bounded check" });
+  }
+  await assert.rejects(() => broker({ role: "testing", taskId: "budgeted-task", prompt: "ninth request" }), /call budget exhausted/i);
+  assert.equal(calls, 8);
+});
