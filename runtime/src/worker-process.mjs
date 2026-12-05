@@ -143,6 +143,8 @@ export function createWorkerProcessExecutor({ maxRuntimeMs = 120000, killGraceMs
         }, { signal: providerAbort.signal })).then(result => {
           pendingProviderRequests.delete(requestId);
           if (!settled && child.connected) {
+            try { assertNoSecrets(result, "provider response"); }
+            catch { terminate("Provider response contained secret-like data and was blocked."); return; }
             if (byteSize(result) > MAX_MESSAGE_BYTES) {
               terminate("Provider response exceeded the worker IPC limit.");
               return;
