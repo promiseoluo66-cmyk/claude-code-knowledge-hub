@@ -34,7 +34,7 @@ test("coding worker completes a multi-turn model and workspace tool cycle", asyn
     assert.equal(result.content, "The file was created and verified.");
     assert.equal(result.toolCalls, 2);
     assert.equal(calls.length, 3);
-    assert.equal(calls[1].messages.at(-1).content.includes("created by worker"), true);
+    assert.equal(calls[2].messages.at(-1).content.includes("created by worker"), true);
     assert.equal(await fs.readFile(path.join(workspace, "notes/result.txt"), "utf8"), "created by worker");
   } finally {
     await fs.rm(workspace, { recursive: true, force: true });
