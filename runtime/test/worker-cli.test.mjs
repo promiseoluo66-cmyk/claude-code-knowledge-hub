@@ -74,3 +74,36 @@ test("ignores non-worker commands", async () => {
   assert.equal(result.handled, false);
   assert.equal(lines.length, 0);
 });
+
+test("starts a worker using the connected delegation runtime", async () => {
+  const calls = [];
+  const delegation = {
+    executeTool: async (name, input) => {
+      calls.push([name, input]);
+      return { id: "worker-created", role: input.role, status: "running", createdAt: "2026-12-05T08:00:00Z" };
+    },
+    list: () => [], get: () => null, wait: async () => null, cancel: () => false
+  };
+  const lines = [];
+  await handleWorkerCommand({
+    input: "/workers start coding write_file notes.txt hello-world",
+    delegation,
+    write: line => lines.push(line)
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], "worker_delegate");
+  assert.equal(calls[0][1].role, "coding");
+  assert.equal(calls[0][1].context.action, "write_file");
+  assert.equal(calls[0][1].context.path, "notes.txt");
+  assert.equal(calls[0][1].context.content, "hello-world");
+  assert.match(lines.join("\\n"), /worker-created/);
+});
+
+test("rejects unsupported worker start actions", async () => {
+  const calls = [];
+  const delegation = { executeTool: async (...args) => calls.push(args), list: () => [], get: () => null, wait: async () => null, cancel: () => false };
+  const lines = [];
+  await handleWorkerCommand({ input: "/workers start research shell rm -rf .", delegation, write: line => lines.push(line) });
+  assert.equal(calls.length, 0);
+  assert.match(lines.join("\\n"), /Supported actions/);
+});
