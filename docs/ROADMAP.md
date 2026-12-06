@@ -8,12 +8,14 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Preserve reference trees separately; do not wholesale merge overlapping or uncertain-license code.
 - [x] Document architecture, provenance and the assembly decision.
 
-## Stage 1 — Provider connection: implementation complete; live verification pending
+## Stage 1 — Provider connection: implementations complete; live verification pending
 - [x] Environment-based GonkaRouter configuration and default DeepSeek model.
 - [x] Anthropic-compatible Messages API client and mocked provider tests.
+- [x] Direct DeepSeek Chat Completions adapter in the parent worker broker, with provider selection and mocked request/response/security tests.
 - [x] Document secure key handling and provide a configuration example.
 - [ ] Confirm the exact model ID with the user's router account.
-- [ ] Run one explicitly approved, non-sensitive live prompt. No live request has been made.
+- [ ] Confirm the direct DeepSeek account's available quota/pricing and exact model access before any live request.
+- [ ] Run one explicitly approved, non-sensitive live prompt. No live DeepSeek or Gonka request has been made.
 
 ## Stage 2 — Agent core: implemented
 - [x] Multi-turn orchestration with a bounded turn count.
@@ -73,7 +75,7 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] 6.5.4 Hard execution timeout, parent cancellation with process termination, unexpected-exit/crash handling, and bounded IPC.
 - [x] 6.5.5 Tests for concurrent process workers, separate worktrees, secret boundaries, path traversal, sensitive files, and malicious prompt text.
 - [x] 6.5.6 CLI connected to the bounded process runtime with start/list/inspect/wait/cancel controls.
-- [x] 6.6.1 Parent-side provider broker retains the Gonka key outside child processes and fixes the endpoint/model in trusted parent configuration.
+- [x] 6.6.1 Parent-side provider broker retains the selected provider key outside child processes and fixes the endpoint/model in trusted parent configuration.
 - [x] 6.6.2 Child workers request model responses through bounded, request-ID-correlated IPC; no provider credentials are included in the child environment or payload.
 - [x] 6.6.3 Validate role, messages, prompt length, token caps, per-worker call count, HTTPS endpoint, timeout, cancellation and bounded response shape.
 - [x] 6.6.4 Reject secret-like request/response content and never forward child stdout/stderr.
