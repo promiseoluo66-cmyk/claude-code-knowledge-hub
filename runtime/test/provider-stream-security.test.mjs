@@ -68,6 +68,6 @@ test("a complete Wekoya streamed tool call is parsed before the next model turn"
     assert.equal(requests, 2);
     assert.equal(result.text, "Workspace listed.");
     assert.equal(result.turns, 2);
-    assert.ok(result.messages.some(message => message.role === "tool" && message.tool_call_id === "call-1"));
+    assert.ok(result.messages.some(message => message.role === "user" && Array.isArray(message.content) && message.content.some(item => item.type === "tool_result" && item.tool_use_id === "call-1")));
   });
 });

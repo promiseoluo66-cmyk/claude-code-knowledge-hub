@@ -82,7 +82,7 @@ export function createModelProviderBroker({
     throw new Error("Worker provider base URL must be a clean HTTPS URL.");
   }
   if (endpoint.hostname !== "wekoya-api.wekoya.tech" || endpoint.pathname.replace(/\/+$/, "") !== "/v1") {
-    throw new Error("Wekoya base URL must end in /v1.");
+    throw new Error("Wekoya base URL must use the official HTTPS /v1 endpoint.");
   }
   if (typeof model !== "string" || !model.trim() || model.length > 200) {
     throw new Error("Worker provider model configuration is invalid.");

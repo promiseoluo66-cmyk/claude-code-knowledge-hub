@@ -39,9 +39,11 @@ export function normalizeSettings(input = {}) {
   let parsed;
   try { parsed = new URL(rawBaseUrl); }
   catch { throw new Error("Invalid settings URL."); }
-  if (parsed.protocol !== "https:" || parsed.hostname !== "wekoya-api.wekoya.tech" || parsed.pathname.replace(/\/+$/, "") !== "/v1") throw new Error("Settings baseUrl must use the official Wekoya HTTPS /v1 endpoint.");
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new Error("Invalid settings URL: credentials, query strings, and fragments are not allowed.");
+  }
+  if (parsed.protocol !== "https:" || parsed.hostname !== "wekoya-api.wekoya.tech" || parsed.pathname.replace(/\/+$/, "") !== "/v1") {
+    throw new Error("Settings baseUrl must use the official Wekoya HTTPS /v1 endpoint.");
   }
   const baseUrl = rawBaseUrl.replace(/\/+$/, "");
   return {
