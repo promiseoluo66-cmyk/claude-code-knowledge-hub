@@ -8,10 +8,10 @@ A curated, source-attributed learning and engineering workspace for understandin
 
 - Source register and comparison of the four reference repositories.
 - Agent architecture map: CLI, orchestration loop, tools, permissions, context, memory, providers, and verification.
-- GonkaRouter + DeepSeek integration notes and a minimal Python smoke-test client.
+- Wekoya Bridge + DeepSeek integration notes and a minimal Python smoke-test client.
 - Security, licensing, and provenance rules.
 - A verified assembly map selecting one runtime candidate and documenting which overlapping systems to retain.
-- A ready-to-use GonkaRouter DeepSeek provider configuration template.
+- A ready-to-use Wekoya Bridge DeepSeek provider configuration template.
 - A staged implementation roadmap and contributor instructions.
 
 ## Reference repositories
@@ -23,7 +23,7 @@ A curated, source-attributed learning and engineering workspace for understandin
 
 Read [docs/SOURCE_REGISTER.md](docs/SOURCE_REGISTER.md) and [docs/ASSEMBLY_MAP.md](docs/ASSEMBLY_MAP.md) before using any reference material. The assembly map records the runtime selection, duplicate-code findings, existing integration points, and acceptance gates. The projects have different completeness, provenance, and licensing claims.
 
-## Quick start: DeepSeek brain smoke test
+## Quick start: Wekoya Bridge DeepSeek brain smoke test
 
 Requires Python 3.10+.
 
@@ -36,9 +36,9 @@ pip install -r requirements.txt
 
 Set these environment variables in your shell or local secret manager:
 
-- `GONKA_API_KEY`: your private key
-- `GONKA_BASE_URL`: default is `https://api.gonkarouter.io/v1` (only for the separate Python OpenAI smoke-test client)
-- `GONKA_MODEL`: set this to the exact DeepSeek model ID returned by your router's model list
+- `WEKOYA_API_KEY`: your private Bridge key (starts with `wk_live_`)
+- `WEKOYA_BASE_URL`: `https://wekoya-api.wekoya.tech/v1`
+- `WEKOYA_MODEL`: `deepseek-v4-flash` (confirm current availability in the public model catalogue)
 
 Then run:
 
@@ -47,7 +47,7 @@ python -m src.brain --list-models
 python -m src.brain --prompt "Reply with exactly: brain online"
 ```
 
-Never put a real key in source code, a commit, an issue, a screenshot, or a chat message. See [docs/GONKA_DEEPSEEK.md](docs/GONKA_DEEPSEEK.md).
+Never put a real key in source code, a commit, an issue, a screenshot, or a chat message. See [docs/WEKOYA_ROUTER.md](docs/WEKOYA_ROUTER.md).
 
 ## Assemble the four complete reference repositories
 
@@ -65,7 +65,7 @@ The archive is a snapshot of the upstream repositories at the time the workflow 
 
 The independent coding-agent runtime is being developed on branch `assembly/phase-1-integration`; `main` is kept separate. The `runtime/` directory contains the working Node.js ESM implementation: a multi-turn agent loop, streaming Anthropic Messages API client for GonkaRouter, workspace file tools, guarded patch editing, Git inspection and approval-gated local commits, permission checks, local MCP stdio integration, sessions, project memory, workspace skills, context estimation and explicit compaction.
 
-The worker broker supports GonkaRouter (default) and the direct DeepSeek API. Select the provider with `WORKER_PROVIDER=gonka|deepseek`; configure its private key only in the trusted parent environment. Direct DeepSeek uses `DEEPSEEK_API_KEY`, `https://api.deepseek.com`, and `deepseek-flash` by default. See [docs/DEEPSEEK_DIRECT.md](docs/DEEPSEEK_DIRECT.md). **No live provider request has been made**; mocked tests do not verify account access, quota, or model availability.
+The worker broker supports Wekoya Bridge (default) and GonkaRouter (optional). Select with `WORKER_PROVIDER=wekoya|gonka`; configure `WEKOYA_API_KEY` only in the trusted parent environment. Wekoya uses the OpenAI-compatible Chat Completions endpoint and the `deepseek-v4-flash` model by default. Non-streaming requests are capped at the provider's documented 25-second limit. See [docs/WEKOYA_ROUTER.md](docs/WEKOYA_ROUTER.md). **No live provider request has been made**; mocked tests do not verify key access, balance, or model availability.
 
 The four upstream repositories remain research references. Do not merge or redistribute their code merely because it is available; follow the provenance and licensing rules in the docs.
 
