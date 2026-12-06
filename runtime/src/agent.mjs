@@ -1,4 +1,5 @@
 import { estimateTokens } from "./context.mjs";
+import { requestWithRetry } from "./provider.mjs";
 
 const DEFAULT_BASE_URL = "https://wekoya-api.wekoya.tech/v1";
 const DEFAULT_MODEL = "deepseek-v4-flash";
@@ -302,5 +303,3 @@ export async function runAgent({ prompt, messages: priorMessages, onText = () =>
     await mcpManager.close();
   }
 }
-
-import { requestWithRetry } from "./provider.mjs";
