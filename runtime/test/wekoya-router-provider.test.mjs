@@ -69,17 +69,9 @@ test("Wekoya adapter does not expose its credential to worker payloads", async (
   assert.equal(capturedBody.includes("parent-only-secret"), false);
 });
 
-test("Wekoya non-streaming request timeout never exceeds the documented 25-second limit", async () => {
-  let signal;
-  const broker = createModelProviderBroker({
-    provider: "wekoya",
-    apiKey: "parent-secret",
-    timeoutMs: 60000,
-    fetchImpl: async (_url, options) => {
-      signal = options.signal;
-      return response({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] });
-    }
-  });
-  await broker({ role: "research", prompt: "Check timeout." });
-  assert.ok(signal);
+test("Wekoya non-streaming request timeout is capped at the documented 25 seconds", () => {
+  assert.throws(
+    () => createModelProviderBroker({ provider: "wekoya", apiKey: "parent-secret", timeoutMs: 25001 }),
+    /cannot use a timeout above 25,000 ms/i
+  );
 });
