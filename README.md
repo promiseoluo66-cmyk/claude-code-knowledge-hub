@@ -65,7 +65,7 @@ The archive is a snapshot of the upstream repositories at the time the workflow 
 
 The independent coding-agent runtime is being developed on branch `assembly/phase-1-integration`; `main` is kept separate. The `runtime/` directory contains the working Node.js ESM implementation: a multi-turn agent loop, streaming Anthropic Messages API client for GonkaRouter, workspace file tools, guarded patch editing, Git inspection and approval-gated local commits, permission checks, local MCP stdio integration, sessions, project memory, workspace skills, context estimation and explicit compaction.
 
-The runtime defaults to `deepseek-ai/DeepSeek-V4-Flash-0731` and `https://api.gonkarouter.io`. It reads `GONKA_API_KEY` only from the environment. **No live provider request has been made**; mocked tests and local checks do not verify the user's router account or model access.
+The worker broker supports GonkaRouter (default) and the direct DeepSeek API. Select the provider with `WORKER_PROVIDER=gonka|deepseek`; configure its private key only in the trusted parent environment. Direct DeepSeek uses `DEEPSEEK_API_KEY`, `https://api.deepseek.com`, and `deepseek-flash` by default. See [docs/DEEPSEEK_DIRECT.md](docs/DEEPSEEK_DIRECT.md). **No live provider request has been made**; mocked tests do not verify account access, quota, or model availability.
 
 The four upstream repositories remain research references. Do not merge or redistribute their code merely because it is available; follow the provenance and licensing rules in the docs.
 
