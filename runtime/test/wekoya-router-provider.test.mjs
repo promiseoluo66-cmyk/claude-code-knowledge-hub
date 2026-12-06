@@ -75,3 +75,14 @@ test("Wekoya non-streaming request timeout is capped at the documented 25 second
     /cannot use a timeout above 25,000 ms/i
   );
 });
+
+test("Wekoya adapter requires the documented /v1 base path", () => {
+  assert.throws(
+    () => createModelProviderBroker({
+      provider: "wekoya",
+      apiKey: "parent-secret",
+      baseUrl: "https://wekoya-api.wekoya.tech"
+    }),
+    /base URL must end in \/v1/i
+  );
+});
