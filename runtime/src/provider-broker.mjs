@@ -55,29 +55,33 @@ function validateMessages(messages) {
 }
 
 export function createModelProviderBroker({
-  provider = process.env.WORKER_PROVIDER || "gonka",
+  provider = process.env.WORKER_PROVIDER || "wekoya",
   apiKey,
   baseUrl,
   model,
   fetchImpl = fetch,
-  timeoutMs = 60000,
+  timeoutMs,
   maxRetries = 0
 } = {}) {
-  if (!["gonka", "deepseek"].includes(provider)) {
-    throw new Error("Worker provider must be gonka or deepseek.");
+  if (!["gonka", "wekoya"].includes(provider)) {
+    throw new Error("Worker provider must be gonka or wekoya.");
   }
-  apiKey ??= provider === "deepseek" ? process.env.DEEPSEEK_API_KEY : process.env.GONKA_API_KEY;
-  baseUrl ??= provider === "deepseek"
-    ? (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com")
+  apiKey ??= provider === "wekoya" ? process.env.WEKOYA_API_KEY : process.env.GONKA_API_KEY;
+  baseUrl ??= provider === "wekoya"
+    ? (process.env.WEKOYA_BASE_URL || "https://wekoya-api.wekoya.tech/v1")
     : (process.env.ANTHROPIC_BASE_URL || "https://api.gonkarouter.io");
-  model ??= provider === "deepseek"
-    ? (process.env.DEEPSEEK_MODEL || "deepseek-flash")
+  model ??= provider === "wekoya"
+    ? (process.env.WEKOYA_MODEL || "deepseek-v4-flash")
     : (process.env.ANTHROPIC_MODEL || "deepseek-ai/DeepSeek-V4-Flash-0731");
 
   if (typeof apiKey !== "string" || !apiKey.trim()) {
-    throw new Error(provider === "deepseek"
-      ? "DEEPSEEK_API_KEY is not set in the trusted parent process."
+    throw new Error(provider === "wekoya"
+      ? "WEKOYA_API_KEY is not set in the trusted parent process."
       : "GONKA_API_KEY is not set in the trusted parent process.");
+  }
+  const requestTimeoutMs = timeoutMs ?? (provider === "wekoya" ? 25000 : 60000);
+  if (provider === "wekoya" && requestTimeoutMs > 25000) {
+    throw new Error("Wekoya non-streaming requests cannot use a timeout above 25,000 ms.");
   }
   let endpoint;
   try { endpoint = new URL(baseUrl); }
@@ -116,13 +120,13 @@ export function createModelProviderBroker({
     callsByWorker.set(taskId, used + 1);
     const boundedTokens = Math.min(maxTokens ?? ROLE_TOKEN_BUDGETS[role], ROLE_TOKEN_BUDGETS[role]);
 
-    const requestUrl = provider === "deepseek"
-      ? base + (base.endsWith("/v1") ? "/chat/completions" : "/chat/completions")
+    const requestUrl = provider === "wekoya"
+      ? base + "/chat/completions"
       : base + "/v1/messages";
-    const headers = provider === "deepseek"
+    const headers = provider === "wekoya"
       ? { "content-type": "application/json", authorization: "Bearer " + apiKey }
       : { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" };
-    const body = provider === "deepseek"
+    const body = provider === "wekoya"
       ? {
           model,
           max_tokens: boundedTokens,
@@ -143,7 +147,7 @@ export function createModelProviderBroker({
         fetchImpl,
         url: requestUrl,
         maxRetries,
-        timeoutMs,
+        timeoutMs: requestTimeoutMs,
         options: {
           method: "POST",
           headers,
@@ -159,7 +163,7 @@ export function createModelProviderBroker({
     try { payload = await response.json(); }
     catch { throw new Error("Worker provider returned invalid JSON."); }
 
-    if (provider === "deepseek") {
+    if (provider === "wekoya") {
       const text = payload?.choices?.[0]?.message?.content;
       if (typeof text !== "string" || text.length > 24000) {
         throw new Error("Worker provider returned an invalid chat completion response.");
