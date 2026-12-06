@@ -55,15 +55,29 @@ function validateMessages(messages) {
 }
 
 export function createModelProviderBroker({
-  apiKey = process.env.GONKA_API_KEY,
-  baseUrl = process.env.ANTHROPIC_BASE_URL || "https://api.gonkarouter.io",
-  model = process.env.ANTHROPIC_MODEL || "deepseek-ai/DeepSeek-V4-Flash-0731",
+  provider = process.env.WORKER_PROVIDER || "gonka",
+  apiKey,
+  baseUrl,
+  model,
   fetchImpl = fetch,
   timeoutMs = 60000,
   maxRetries = 0
 } = {}) {
+  if (!["gonka", "deepseek"].includes(provider)) {
+    throw new Error("Worker provider must be gonka or deepseek.");
+  }
+  apiKey ??= provider === "deepseek" ? process.env.DEEPSEEK_API_KEY : process.env.GONKA_API_KEY;
+  baseUrl ??= provider === "deepseek"
+    ? (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com")
+    : (process.env.ANTHROPIC_BASE_URL || "https://api.gonkarouter.io");
+  model ??= provider === "deepseek"
+    ? (process.env.DEEPSEEK_MODEL || "deepseek-flash")
+    : (process.env.ANTHROPIC_MODEL || "deepseek-ai/DeepSeek-V4-Flash-0731");
+
   if (typeof apiKey !== "string" || !apiKey.trim()) {
-    throw new Error("GONKA_API_KEY is not set in the trusted parent process.");
+    throw new Error(provider === "deepseek"
+      ? "DEEPSEEK_API_KEY is not set in the trusted parent process."
+      : "GONKA_API_KEY is not set in the trusted parent process.");
   }
   let endpoint;
   try { endpoint = new URL(baseUrl); }
@@ -90,9 +104,7 @@ export function createModelProviderBroker({
     if (typeof taskId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(taskId)) throw new Error("Worker provider task identifier is invalid.");
     if (typeof prompt !== "string" || prompt.length > MAX_PROMPT_CHARS) throw new RangeError("Worker provider prompt limit is 12000 characters.");
     inspectUntrusted(prompt);
-    const conversation = messages === undefined
-      ? [{ role: "user", content: prompt }]
-      : messages;
+    const conversation = messages === undefined ? [{ role: "user", content: prompt }] : messages;
     validateMessages(conversation);
     inspectUntrusted(conversation);
     if (!prompt.trim() && conversation.length === 0) throw new Error("Worker provider requires a prompt.");
@@ -104,39 +116,61 @@ export function createModelProviderBroker({
     callsByWorker.set(taskId, used + 1);
     const boundedTokens = Math.min(maxTokens ?? ROLE_TOKEN_BUDGETS[role], ROLE_TOKEN_BUDGETS[role]);
 
+    const requestUrl = provider === "deepseek"
+      ? base + (base.endsWith("/v1") ? "/chat/completions" : "/chat/completions")
+      : base + "/v1/messages";
+    const headers = provider === "deepseek"
+      ? { "content-type": "application/json", authorization: "Bearer " + apiKey }
+      : { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" };
+    const body = provider === "deepseek"
+      ? {
+          model,
+          max_tokens: boundedTokens,
+          messages: [{ role: "system", content: SYSTEM_PROMPT }, ...conversation],
+          stream: false
+        }
+      : {
+          model,
+          max_tokens: boundedTokens,
+          system: SYSTEM_PROMPT,
+          messages: conversation,
+          stream: false
+        };
+
     let response;
     try {
       response = await requestWithRetry({
         fetchImpl,
-        url: base + "/v1/messages",
+        url: requestUrl,
         maxRetries,
         timeoutMs,
         options: {
           method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-api-key": apiKey,
-            "anthropic-version": "2023-06-01"
-          },
-          body: JSON.stringify({
-            model,
-            max_tokens: boundedTokens,
-            system: SYSTEM_PROMPT,
-            messages: conversation,
-            stream: false
-          }),
+          headers,
+          body: JSON.stringify(body),
           ...(signal ? { signal } : {})
         }
       });
     } catch (error) {
       throw new Error("Worker provider request failed: " + String(error.message || "unknown error").slice(0, 300));
     }
-    if (!response.ok) {
-      throw new Error("Worker provider returned HTTP " + response.status + ".");
-    }
+    if (!response.ok) throw new Error("Worker provider returned HTTP " + response.status + ".");
     let payload;
     try { payload = await response.json(); }
     catch { throw new Error("Worker provider returned invalid JSON."); }
+
+    if (provider === "deepseek") {
+      const text = payload?.choices?.[0]?.message?.content;
+      if (typeof text !== "string" || text.length > 24000) {
+        throw new Error("Worker provider returned an invalid chat completion response.");
+      }
+      inspectUntrusted(text, "response");
+      return {
+        content: [{ type: "text", text }],
+        stop_reason: typeof payload.choices[0].finish_reason === "string" ? payload.choices[0].finish_reason : null
+      };
+    }
+
     if (!payload || !Array.isArray(payload.content) || payload.content.length > 32) {
       throw new Error("Worker provider returned an invalid Messages API response.");
     }
