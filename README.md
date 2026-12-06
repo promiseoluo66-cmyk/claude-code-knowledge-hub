@@ -23,7 +23,7 @@ A curated, source-attributed learning and engineering workspace for understandin
 
 Read [docs/SOURCE_REGISTER.md](docs/SOURCE_REGISTER.md) and [docs/ASSEMBLY_MAP.md](docs/ASSEMBLY_MAP.md) before using any reference material. The assembly map records the runtime selection, duplicate-code findings, existing integration points, and acceptance gates. The projects have different completeness, provenance, and licensing claims.
 
-## Quick start: Wekoya Bridge DeepSeek brain smoke test
+## Optional quick start: GonkaRouter smoke-test utility
 
 Requires Python 3.10+.
 
@@ -36,9 +36,9 @@ pip install -r requirements.txt
 
 Set these environment variables in your shell or local secret manager:
 
-- `WEKOYA_API_KEY`: your private Bridge key (starts with `wk_live_`)
-- `WEKOYA_BASE_URL`: `https://wekoya-api.wekoya.tech/v1`
-- `WEKOYA_MODEL`: `deepseek-v4-flash` (confirm current availability in the public model catalogue)
+- `GONKA_API_KEY`: your private GonkaRouter key
+- `GONKA_BASE_URL`: `https://api.gonkarouter.io/v1`
+- `GONKA_MODEL`: exact model ID returned by GonkaRouter's model list
 
 Then run:
 
@@ -47,7 +47,7 @@ python -m src.brain --list-models
 python -m src.brain --prompt "Reply with exactly: brain online"
 ```
 
-Never put a real key in source code, a commit, an issue, a screenshot, or a chat message. See [docs/WEKOYA_ROUTER.md](docs/WEKOYA_ROUTER.md).
+Never put a real key in source code, a commit, an issue, a screenshot, or a chat message. See [docs/GONKA_DEEPSEEK.md](docs/GONKA_DEEPSEEK.md) for this optional utility.
 
 ## Assemble the four complete reference repositories
 
