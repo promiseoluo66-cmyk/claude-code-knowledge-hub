@@ -28,9 +28,9 @@ test("runs a worker in a separate process with an allowlisted environment", asyn
 
 
 test("worker model requests are brokered by the parent without exposing provider credentials", async () => {
-  const secretName = "GONKA_API_KEY";
-  const previous = process.env[secretName];
-  process.env[secretName] = "parent-provider-secret";
+  const secretNames = ["GONKA_API_KEY", "WEKOYA_API_KEY"];
+  const previous = new Map(secretNames.map(name => [name, process.env[name]]));
+  for (const name of secretNames) process.env[name] = "parent-provider-secret";
   const brokerCalls = [];
   const executor = createWorkerProcessExecutor({
     maxRuntimeMs: 3000,
@@ -52,11 +52,14 @@ test("worker model requests are brokered by the parent without exposing provider
     assert.equal(brokerCalls[0].taskId, "broker-task");
     assert.equal(brokerCalls[0].prompt, "Summarize this code.");
     assert.equal(result.environmentContainsSensitiveNames, false);
-    assert.equal(Object.keys(process.env).some(key => key === secretName), true);
+    assert.equal(secretNames.every(name => Object.hasOwn(process.env, name)), true);
     assert.equal(result.pid === process.pid, false);
   } finally {
-    if (previous === undefined) delete process.env[secretName];
-    else process.env[secretName] = previous;
+    for (const name of secretNames) {
+      const value = previous.get(name);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   }
 });
 
