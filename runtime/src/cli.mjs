@@ -110,7 +110,7 @@ async function handleWorkerInput(input) {
   await handleWorkerCommand({ input, delegation: workerDelegation, write: line => console.log(line) });
 }
 
-console.log("Coding Agent · GonkaRouter / DeepSeek\nWorkspace: " + root + "\nSession: " + sessionId);
+console.log("Coding Agent · Wekoya Bridge / DeepSeek\nWorkspace: " + root + "\nSession: " + sessionId);
 console.log(messages.length ? "Restored previous conversation." : "New conversation.");
 try {
   if (prompt) {
