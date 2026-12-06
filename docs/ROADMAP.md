@@ -12,7 +12,7 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Configure parent-only `WEKOYA_API_KEY`, the official Bridge base URL, and `deepseek-v4-flash`.
 - [x] Add mocked request/response, Bearer authentication, malformed-response, timeout, cancellation, and credential-isolation tests.
 - [x] Use the same provider contract for the main agent, context compaction, and child-worker broker.
-- [x] Remove the legacy GonkaRouter provider, configuration, Python smoke-test utility, and related docs/tests.
+- [x] Keep Wekoya Bridge as the sole supported provider across the runtime, workers, settings, and tests.
 - [ ] Store the owner's Wekoya key privately in the trusted parent environment.
 - [ ] Confirm key-specific model permissions and balance before any live request.
 - [ ] Run one explicitly approved, non-sensitive live prompt.

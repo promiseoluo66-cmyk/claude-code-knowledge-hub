@@ -76,5 +76,5 @@ test("portable settings default to Wekoya and apply only Wekoya environment valu
   applySettingsToEnvironment(settings, environment);
   assert.equal(environment.WEKOYA_MODEL, "deepseek-v4-flash");
   assert.equal(environment.WEKOYA_BASE_URL, "https://wekoya-api.wekoya.tech/v1");
-  assert.equal(environment.GONKA_API_KEY, undefined);
+  assert.equal(environment.WEKOYA_API_KEY, undefined);
 });
