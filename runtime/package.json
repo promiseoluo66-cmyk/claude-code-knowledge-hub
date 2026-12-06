@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Independent, permission-aware coding agent powered by GonkaRouter's Anthropic-compatible API.",
+  "description": "Independent, permission-aware coding agent powered by configurable GonkaRouter or direct DeepSeek APIs.",
   "engines": {
     "node": ">=22"
   },
