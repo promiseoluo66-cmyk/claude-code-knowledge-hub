@@ -10,7 +10,7 @@ const response = payload => ({
 
 test("keeps the provider key in the parent and sends a bounded non-streaming request", async () => {
   const calls = [];
-  const broker = createModelProviderBroker({
+  const broker = createModelProviderBroker({ provider: "gonka",
     apiKey: "parent-only-secret",
     baseUrl: "https://api.gonkarouter.io",
     model: "trusted-model",
@@ -29,14 +29,14 @@ test("keeps the provider key in the parent and sends a bounded non-streaming req
 });
 
 test("rejects caller-selected model, endpoint, headers, and unsupported payload fields", async () => {
-  const broker = createModelProviderBroker({ apiKey: "parent-secret", fetchImpl: async () => { throw new Error("must not fetch"); } });
+  const broker = createModelProviderBroker({ provider: "gonka", apiKey: "parent-secret", fetchImpl: async () => { throw new Error("must not fetch"); } });
   await assert.rejects(() => broker({ role: "coding", model: "attacker-model", prompt: "hello" }), /model is controlled by the parent/i);
   await assert.rejects(() => broker({ role: "coding", url: "https://attacker.invalid", prompt: "hello" }), /unsupported provider request field/i);
 });
 
 test("applies role token budgets and rejects oversized or secret-bearing prompts", async () => {
   let body;
-  const broker = createModelProviderBroker({
+  const broker = createModelProviderBroker({ provider: "gonka",
     apiKey: "parent-secret",
     fetchImpl: async (_url, options) => { body = JSON.parse(options.body); return response({ content: [] }); }
   });
@@ -47,12 +47,12 @@ test("applies role token budgets and rejects oversized or secret-bearing prompts
 });
 
 test("rejects non-HTTPS endpoints and missing provider credentials without a network call", async () => {
-  assert.throws(() => createModelProviderBroker({ apiKey: "secret", baseUrl: "http://example.com" }), /HTTPS/i);
-  assert.throws(() => createModelProviderBroker({ apiKey: "" }), /GONKA_API_KEY/i);
+  assert.throws(() => createModelProviderBroker({ provider: "gonka", apiKey: "secret", baseUrl: "http://example.com" }), /HTTPS/i);
+  assert.throws(() => createModelProviderBroker({ provider: "gonka", apiKey: "" }), /GONKA_API_KEY/i);
 });
 
 test("blocks provider responses containing secret-like values", async () => {
-  const broker = createModelProviderBroker({
+  const broker = createModelProviderBroker({ provider: "gonka",
     apiKey: "parent-secret",
     fetchImpl: async () => response({ content: [{ type: "text", text: "GONKA_API_KEY=hidden-value" }] })
   });
@@ -62,7 +62,7 @@ test("blocks provider responses containing secret-like values", async () => {
 
 test("limits each worker to eight provider calls", async () => {
   let calls = 0;
-  const broker = createModelProviderBroker({
+  const broker = createModelProviderBroker({ provider: "gonka",
     apiKey: "parent-secret",
     fetchImpl: async () => { calls++; return response({ content: [{ type: "text", text: "ok" }] }); }
   });
@@ -77,7 +77,7 @@ test("limits each worker to eight provider calls", async () => {
 test("aborts an in-flight broker request when its worker is cancelled", async () => {
   const controller = new AbortController();
   let observedSignal;
-  const broker = createModelProviderBroker({
+  const broker = createModelProviderBroker({ provider: "gonka",
     apiKey: "parent-secret",
     timeoutMs: 3000,
     fetchImpl: (_url, options) => new Promise((_resolve, reject) => {
@@ -94,7 +94,7 @@ test("aborts an in-flight broker request when its worker is cancelled", async ()
 
 
 test("rejects unsupported fields inside worker conversation messages", async () => {
-  const broker = createModelProviderBroker({ apiKey: "parent-secret", fetchImpl: async () => { throw new Error("must not fetch"); } });
+  const broker = createModelProviderBroker({ provider: "gonka", apiKey: "parent-secret", fetchImpl: async () => { throw new Error("must not fetch"); } });
   await assert.rejects(() => broker({
     role: "coding",
     prompt: "inspect",
