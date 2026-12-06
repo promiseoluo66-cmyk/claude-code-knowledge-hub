@@ -1,68 +1,46 @@
 # Agent Assembly Map
 
-This document records what was inspected in the four pinned reference repositories and what is actually implemented in the working branch. It distinguishes reference research from code that has been integrated.
+This document records what was inspected in the four pinned reference repositories and what is implemented in the working branch. It distinguishes reference research from integrated code.
 
 ## Source strategy
 
-The four repositories are preserved separately in the reference bundle. The three runnable restored trees overlap heavily: `src/query.ts`, `src/tools.ts`, `src/Task.ts`, and `src/context.ts` were byte-identical in the inspected snapshots. Combining all three wholesale would duplicate the runtime and introduce conflicting restoration shims.
+The four repositories are preserved separately in the reference bundle. Their runnable trees overlap heavily, and their licensing/restoration notices do not establish unrestricted redistribution rights. No source tree from those repositories has been copied into the executable runtime. The current runtime is an independent implementation informed by architectural study.
 
-No source tree from those repositories has been copied into the executable runtime. Their licensing and restoration notices are not sufficiently clear to treat them as freely redistributable. The current runtime is an independent implementation informed by the inspected architecture. This avoids silently incorporating code with uncertain reuse terms.
-
-## What the references contributed
-
-| Reference | Useful material | Current use |
-|---|---|---|
-| JrCx7scC/claude-code-source | Broad restored CLI/runtime tree, tools, sessions, MCP and command systems | Architecture comparison and completeness checklist. Its README points to Anthropic distribution terms. |
-| T-Lab-CUHKSZ/claude-code | Build reconstruction, memory directory, config UI and extension documentation | Build and memory-system research. Its README labels the project research-only. |
-| oboard/claude-code-rev | Restored agent loop, provider configuration, tool orchestration and permission layers | Architecture comparison only. Its README warns about compatibility shims and degraded fallbacks; no code was vendored. |
-| sanbuphy/learn-coding-agent | Agent loop, permissions, compaction, MCP, skills, memory and sub-agent explanations | Documentation and review checklist only; not a runnable application. |
-
-## Executable runtime now in this branch
+## Executable runtime
 
 The independent implementation lives in `runtime/`.
 
-- `src/agent.mjs`: multi-turn agent loop using GonkaRouter's Anthropic-compatible Messages API, streaming text and tool-use events.
-- `src/tools.mjs`: workspace listing, file search/read/create/edit, approval-gated single-file unified patch editing with exact context and line-number checks, guarded overwrites, Git status/diff, project memory and skill tools.
+- `src/agent.mjs`: multi-turn agent loop using Wekoya Bridge's OpenAI-compatible Chat Completions API, including streamed text and tool-call events.
+- `src/provider-broker.mjs`: parent-only Wekoya inference broker for isolated child workers.
+- `src/tools.mjs`: workspace listing, file search/read/create/edit, guarded patch editing, Git inspection, project memory, and skill tools.
 - `src/permissions.mjs`: interactive approvals and blocked high-risk operations.
-- `src/mcp.mjs`: official MCP TypeScript client integration for local stdio servers, with approval before server startup and each tool call.
-- `src/cli.mjs`: interactive and one-shot CLI, persistent per-workspace sessions, `/clear`, `/context` and explicit `/compact`.
-- `src/context.mjs`: provider-independent approximate token estimation, context budget reporting, and model-assisted compaction that retains recent turns. Compaction is only initiated by the user; over-budget sessions are blocked before a model call.
-- `test/runtime.test.mjs`: regression tests for the agent loop, streaming, workspace boundaries, approvals, memory, skills and MCP.
+- `src/mcp.mjs`: local MCP stdio integration with approval before server startup and each tool call.
+- `src/cli.mjs`: interactive and one-shot CLI, persistent sessions, context controls, and worker commands.
+- `src/context.mjs`: provider-independent token estimation and explicit Wekoya-assisted compaction.
+- `src/worker-*.mjs`: bounded worker lifecycle, isolated processes/worktrees, role permissions, and request brokering.
 
-## GonkaRouter / DeepSeek
+## Sole model provider: Wekoya Bridge
 
-The current runtime uses the native Anthropic-compatible Messages API, not the earlier OpenAI Chat Completions prototype.
+The runtime and worker broker use the same Wekoya Bridge Chat Completions API.
 
-- Base URL: `https://api.gonkarouter.io` (no `/v1` suffix in the configured base URL).
-- Messages endpoint: `/v1/messages`.
-- API key environment variable: `GONKA_API_KEY`.
-- Model: `deepseek-ai/DeepSeek-V4-Flash-0731`.
-- Streaming requests are enabled; JSON responses are also handled as a fallback.
+- Base URL: `https://wekoya-api.wekoya.tech/v1`
+- Endpoint: `POST /chat/completions`
+- Authentication: `Authorization: Bearer <WEKOYA_API_KEY>`
+- Default model: `deepseek-v4-flash`
+- Request format: OpenAI Chat Completions JSON, with streaming enabled for the main agent and disabled for worker broker calls.
+- Response text: `choices[0].message.content`; tool calls are normalized from `choices[0].message.tool_calls`.
 
-Example configuration: `config/gonka-provider.example.json`.
+The parent process retains the provider credential. Child workers cannot select a provider, endpoint, model, or authentication header and never receive the key. Non-streaming worker calls are capped at the documented 25-second maximum. Live requests are not part of automated tests.
 
-A live request with the user's real Gonka key has not been made. No balance or paid API request has been used for these tests.
+## Verification discipline
 
-## Verification evidence
-
-- Node.js syntax checks include the agent, MCP, tools, permissions and CLI modules.
-- `npm ci` installs the pinned MCP SDK from the committed lockfile.
-- Runtime CI passes 25 tests, including context estimation, mocked explicit compaction, and a provider-call budget guard. No live Gonka request was made; the compaction provider request was tested with a mocked response.
-- The MCP integration test starts a local stdio server, discovers its tool, approves the tool call and verifies the returned result.
-- Provider and streaming behavior are tested with mocked HTTP responses; this does not replace a live Gonka smoke test.
-- Existing Python provider utility tests also pass.
+Mocked tests cover endpoint construction, Bearer authentication, model selection, response normalization, malformed responses, timeout limits, cancellation, credential isolation, streaming interruption, and tool-call validation. These tests do not prove that an account key works, that a model is available to the account, or that the account has a free balance.
 
 ## Remaining product work
 
-- Richer file operations, including multi-file patch application and more advanced patch formats.
-- Further context handling refinements, such as smarter context windows and robust handling of unusual provider/tool message sequences.
-- Remote MCP transports and OAuth.
-- More complete skill discovery, validation and management.
-- Broader Git workflows such as branch management and carefully gated remote operations.
-- Better error recovery, interruption/cancellation and observability.
-- A richer user interface, installer/update flow and product-level acceptance testing.
-- Live Gonka validation after the user confirms the account's free allowance and authorizes the request.
-
-## Important distinction
-
-The 83 MB ZIP is a complete reference snapshot containing four separate repositories and their Git metadata. It is not a merged executable application. The executable runtime is the independent code in `runtime/`.
+- Expand command allowlisting and audit records.
+- Improve context selection and recovery from unusual provider/tool sequences.
+- Add remote MCP transports and OAuth only after a separate security review.
+- Expand skill discovery and validation.
+- Improve interruption/cancellation observability and product-level acceptance testing.
+- Build a richer user interface and installer/update flow after the runtime is stable.

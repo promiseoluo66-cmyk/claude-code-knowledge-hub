@@ -1,11 +1,11 @@
 # Independent Coding Agent Runtime
 
-An executable coding-agent foundation using GonkaRouter's Anthropic-compatible Messages API and DeepSeek. This is an independent implementation; it does not vendor the restored Claude Code source tree.
+An executable coding-agent foundation using Wekoya Bridge's OpenAI-compatible Chat Completions API. This is an independent implementation; it does not vendor the restored Claude Code source tree.
 
 ## Requirements
 
 - Node.js 22+
-- A GonkaRouter API key stored as `GONKA_API_KEY`
+- A Wekoya Bridge API key stored as `WEKOYA_API_KEY` in the trusted parent environment
 - A workspace directory
 - Git installed for Git status/diff tools
 
@@ -13,7 +13,7 @@ An executable coding-agent foundation using GonkaRouter's Anthropic-compatible M
 
 ```sh
 cd runtime
-export GONKA_API_KEY="your-key"
+export WEKOYA_API_KEY="your-key"
 export AGENT_WORKSPACE="/absolute/path/to/project"
 npm ci
 npm run check
@@ -27,7 +27,9 @@ You can also provide a one-shot task:
 npm start -- "Inspect this project and explain how it works"
 ```
 
-The default model is `deepseek-ai/DeepSeek-V4-Flash-0731`; override it with `ANTHROPIC_MODEL`. The default endpoint is `https://api.gonkarouter.io`; override it with `ANTHROPIC_BASE_URL`. The API key is read only from the environment and is never written into the session file. MCP server configuration is documented in [MCP integration](../docs/MCP_INTEGRATION.md).
+The default model is `deepseek-v4-flash`; override it with `WEKOYA_MODEL`. The default endpoint is `https://wekoya-api.wekoya.tech/v1`; override it with `WEKOYA_BASE_URL` only with an approved compatible Bridge endpoint. The API key is read only from the trusted parent environment and is never written into session files or passed to child workers.
+
+See [Wekoya Bridge integration](../docs/WEKOYA_ROUTER.md) and [MCP integration](../docs/MCP_INTEGRATION.md).
 
 ## Available tools
 
@@ -45,18 +47,17 @@ The default model is `deepseek-ai/DeepSeek-V4-Flash-0731`; override it with `ANT
 - Connect approved local MCP stdio servers and expose their tools (each server start and each tool call require approval).
 - Discover and read workspace skills from `.agent/skills/*/SKILL.md`.
 
-## Sessions
+## Sessions and context
 
-Interactive conversations are saved between launches under `~/.rapid-agent/sessions`, keyed to the workspace path. Session files are created with owner-only permissions. Enter `/context` to inspect the approximate context size without using the model. Enter `/compact` to request a model-generated summary of older messages while retaining recent turns; this sends a Gonka API request and is only run when you explicitly type the command. Enter `/clear` to remove the current conversation. Enter `exit` or `quit` to leave.
+Interactive conversations are saved between launches under `~/.rapid-agent/sessions`, keyed to the workspace path. Session files use owner-only permissions. Enter `/context` to inspect the approximate context size without a model request. Enter `/compact` to request a Wekoya-generated summary of older messages while retaining recent turns; this sends a provider request and is only run when you explicitly type the command. Enter `/clear` to remove the current conversation. Enter `exit` or `quit` to leave.
 
 ## Portable settings
 
 The interactive CLI supports:
+- `/settings export <file>` — export non-secret runtime preferences to a new JSON file.
+- `/settings import <file>` — validate a previously exported file and import it into the agent profile after confirmation.
 
-- `/settings export <file>` — export the current non-secret runtime preferences to a new JSON file.
-- `/settings import <file>` — validate a previously exported file and import it into `~/.rapid-agent/settings.json`. The CLI asks for confirmation and applies it on the next launch.
-
-The portable allowlist contains the model, HTTPS provider base URL, context budget, maximum output tokens, request timeout, and retry count. The API key, session history, workspace files, MCP server configuration, and other secrets are never exported. Environment variables take priority over saved preferences. Settings files use owner-only permissions; imports are size-limited and validated, and symbolic-link paths are rejected.
+The portable allowlist contains the model, Wekoya base URL, context budget, maximum output tokens, request timeout, and retry count. The API key, session history, workspace files, MCP server configuration, and other secrets are never exported. Environment variables take priority over saved preferences. Settings files use owner-only permissions; imports are size-limited and validated, and symbolic-link paths are rejected.
 
 ## Safety boundaries
 
@@ -67,11 +68,12 @@ The portable allowlist contains the model, HTTPS provider base URL, context budg
 - Local Git commits require approval and only stage explicitly listed files.
 - The runtime does not expose Git push, deployment or publishing tools.
 - Non-interactive command execution is denied.
+- Wekoya is the only configured model provider; there is no automatic fallback.
 
 ## Phone interface decision
 
-Version 1 remains a local CLI. A hosted browser interface is deferred: it would require a hosting and authentication design, ongoing maintenance, and a deployment decision. No hosting, billing, or deployment is required for the current release.
+Version 1 remains a local CLI. A hosted browser interface is deferred because it would require hosting, authentication, ongoing maintenance, and a deployment decision. No hosting, billing, or deployment is required for the current release.
 
 ## Current development status
 
-This is an early executable runtime, not the finished product. It has a multi-turn tool loop, streamed Messages API responses, core workspace tools, read-only Git inspection, persistent local sessions, project memory, workspace skill discovery and permission-gated local MCP stdio integration. The latest verified Stage 5 CI run passed the clean dependency install (`npm ci --ignore-scripts`), production dependency audit, dependency-tree verification, JavaScript syntax checks and all 76 runtime tests. Coverage includes provider cancellation propagation (including pre-aborted requests), cancellation without retrying, bounded retry after request timeouts, MCP initialization-timeout cleanup, MCP tool-call timeout shutdown and fresh-manager reconnection, plus a complete mocked-provider coding task that reads a file, applies an approved patch, rereads the file, and checks the final result. Session recovery tests enforce a 10 MB file-size ceiling and a 5,000-message ceiling, quarantine corrupt files and session symlinks without following them, reject symlinked parent directories, preserve damaged directory contents, test concurrent saves from six independent processes, kill a writer during temporary-file creation, and verify the containing directory is synced after atomic replacement. MCP tool descriptions/results are explicitly marked untrusted; metadata schemas, descriptions, text output and structured output are size-bounded. Sensitive workspace files (`.env`, private keys, credential files and secret directories) require explicit approval to read or create and are excluded from text search. Sensitive new files are created with owner-only permissions. Approved file replacements use unique temporary names, preserve existing file permissions (or enforce owner-only permissions for sensitive files), sync file contents before atomic replacement, and sync the containing directory where supported. CI's production dependency audit currently reports zero vulnerabilities, and the full dependency tree verifies cleanly. The coding-task test uses a mocked provider and does not verify live GonkaRouter access. Context is never automatically compacted; oversized conversations are stopped and the CLI directs you to `/compact`. Provider streaming rejects malformed event JSON, invalid tool-input shapes, incomplete content blocks, and responses interrupted before the terminal event; incomplete tool calls are discarded before execution. Provider requests retry selected transient network/HTTP failures a limited number of times and use a configurable request timeout (`AGENT_REQUEST_TIMEOUT_MS`, default 60 seconds). Retry count is configurable with `AGENT_PROVIDER_RETRIES` (default 2). Caller cancellation is combined with the per-attempt timeout signal and is never retried.
+This is an early executable runtime, not the finished product. It includes a multi-turn tool loop, streamed Wekoya Chat Completions responses, core workspace tools, read-only Git inspection, persistent sessions, project memory, workspace skill discovery, permission-gated local MCP stdio integration, and isolated child workers. Automated tests use mocked provider responses and do not verify live Wekoya account access, model permissions, or balance. Live provider verification remains pending explicit user approval. Context is never automatically compacted; oversized conversations are stopped and the CLI directs you to `/compact`. Provider streaming rejects malformed event JSON, invalid tool-input shapes, incomplete tool calls, and interrupted responses before partial tool calls can execute. Provider requests use bounded retries and configurable timeouts. Child workers receive no provider credentials, and their model requests are brokered by the trusted parent.

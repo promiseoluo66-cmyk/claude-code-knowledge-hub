@@ -12,18 +12,18 @@ async function tempDir() {
 test("settings allowlist accepts bounded preferences and never preserves secrets or unknown keys", () => {
   const settings = normalizeSettings({
     model: "deepseek-ai/DeepSeek-V4-Flash-0731",
-    baseUrl: "https://api.gonkarouter.io",
+    baseUrl: "https://wekoya-api.wekoya.tech/v1",
     contextBudget: 48000,
     maxTokens: 4096,
     requestTimeoutMs: 60000,
     providerRetries: 2,
-    GONKA_API_KEY: "must-not-export",
+    WEKOYA_API_KEY: "must-not-export",
     arbitrary: "must-not-export"
   });
   assert.deepEqual(settings, {
     schemaVersion: 1,
     model: "deepseek-ai/DeepSeek-V4-Flash-0731",
-    baseUrl: "https://api.gonkarouter.io",
+    baseUrl: "https://wekoya-api.wekoya.tech/v1",
     contextBudget: 48000,
     maxTokens: 4096,
     requestTimeoutMs: 60000,
@@ -65,7 +65,7 @@ test("settings import and export preserve only validated portable preferences", 
     await exportSettings(exported, imported);
     const raw = await fs.readFile(exported, "utf8");
     assert.equal(JSON.parse(raw).schemaVersion, 1);
-    assert.equal(raw.includes("GONKA_API_KEY"), false);
+    assert.equal(raw.includes("WEKOYA_API_KEY"), false);
     assert.equal((await readSettings(exported)).model, "portable-model");
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
@@ -108,13 +108,13 @@ test("settings store refuses symlink destinations and symlink imports", async ()
 
 test("environment settings respect explicit environment overrides and omit API credentials", async () => {
   const { applySettingsToEnvironment, settingsFromEnvironment } = await import("../src/settings.mjs");
-  const environment = { ANTHROPIC_MODEL: "env-model", GONKA_API_KEY: "secret-value" };
+  const environment = { WEKOYA_MODEL: "env-model", WEKOYA_API_KEY: "secret-value" };
   applySettingsToEnvironment({ model: "saved-model", providerRetries: 1 }, environment);
   const portable = settingsFromEnvironment(environment);
   assert.equal(portable.model, "env-model");
   assert.equal(portable.providerRetries, 1);
   assert.equal(JSON.stringify(portable).includes("secret-value"), false);
-  assert.equal(environment.GONKA_API_KEY, "secret-value");
+  assert.equal(environment.WEKOYA_API_KEY, "secret-value");
 });
 
 test("settings export refuses to overwrite an existing destination by default", async () => {

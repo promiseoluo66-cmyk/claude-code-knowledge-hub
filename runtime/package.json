@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Independent, permission-aware coding agent powered by Wekoya Bridge or GonkaRouter.",
+  "description": "Independent, permission-aware coding agent powered by Wekoya Bridge.",
   "engines": {
     "node": ">=22"
   },

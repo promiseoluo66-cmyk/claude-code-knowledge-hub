@@ -28,7 +28,7 @@ test("runs a worker in a separate process with an allowlisted environment", asyn
 
 
 test("worker model requests are brokered by the parent without exposing provider credentials", async () => {
-  const secretNames = ["GONKA_API_KEY", "WEKOYA_API_KEY"];
+  const secretNames = ["WEKOYA_API_KEY"];
   const previous = new Map(secretNames.map(name => [name, process.env[name]]));
   for (const name of secretNames) process.env[name] = "parent-provider-secret";
   const brokerCalls = [];

@@ -55,7 +55,7 @@ function validateMessages(messages) {
 }
 
 export function createModelProviderBroker({
-  provider = process.env.WORKER_PROVIDER || "wekoya",
+  provider = "wekoya",
   apiKey,
   baseUrl,
   model,
@@ -63,24 +63,16 @@ export function createModelProviderBroker({
   timeoutMs,
   maxRetries = 0
 } = {}) {
-  if (!["gonka", "wekoya"].includes(provider)) {
-    throw new Error("Worker provider must be gonka or wekoya.");
-  }
-  apiKey ??= provider === "wekoya" ? process.env.WEKOYA_API_KEY : process.env.GONKA_API_KEY;
-  baseUrl ??= provider === "wekoya"
-    ? (process.env.WEKOYA_BASE_URL || "https://wekoya-api.wekoya.tech/v1")
-    : (process.env.ANTHROPIC_BASE_URL || "https://api.gonkarouter.io");
-  model ??= provider === "wekoya"
-    ? (process.env.WEKOYA_MODEL || "deepseek-v4-flash")
-    : (process.env.ANTHROPIC_MODEL || "deepseek-ai/DeepSeek-V4-Flash-0731");
+  if (provider !== "wekoya") throw new Error("Wekoya Bridge is the only supported worker provider.");
+  apiKey ??= process.env.WEKOYA_API_KEY;
+  baseUrl ??= process.env.WEKOYA_BASE_URL || "https://wekoya-api.wekoya.tech/v1";
+  model ??= process.env.WEKOYA_MODEL || "deepseek-v4-flash";
 
   if (typeof apiKey !== "string" || !apiKey.trim()) {
-    throw new Error(provider === "wekoya"
-      ? "WEKOYA_API_KEY is not set in the trusted parent process."
-      : "GONKA_API_KEY is not set in the trusted parent process.");
+    throw new Error("WEKOYA_API_KEY is not set in the trusted parent process.");
   }
-  const requestTimeoutMs = timeoutMs ?? (provider === "wekoya" ? 25000 : 60000);
-  if (provider === "wekoya" && requestTimeoutMs > 25000) {
+  const requestTimeoutMs = timeoutMs ?? 25000;
+  if (requestTimeoutMs > 25000) {
     throw new Error("Wekoya non-streaming requests cannot use a timeout above 25,000 ms.");
   }
   let endpoint;
@@ -89,7 +81,7 @@ export function createModelProviderBroker({
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
     throw new Error("Worker provider base URL must be a clean HTTPS URL.");
   }
-  if (provider === "wekoya" && endpoint.pathname.replace(/\/+$/, "") !== "/v1") {
+  if (endpoint.hostname !== "wekoya-api.wekoya.tech" || endpoint.pathname.replace(/\/+$/, "") !== "/v1") {
     throw new Error("Wekoya base URL must end in /v1.");
   }
   if (typeof model !== "string" || !model.trim() || model.length > 200) {
@@ -123,26 +115,14 @@ export function createModelProviderBroker({
     callsByWorker.set(taskId, used + 1);
     const boundedTokens = Math.min(maxTokens ?? ROLE_TOKEN_BUDGETS[role], ROLE_TOKEN_BUDGETS[role]);
 
-    const requestUrl = provider === "wekoya"
-      ? base + "/chat/completions"
-      : base + "/v1/messages";
-    const headers = provider === "wekoya"
-      ? { "content-type": "application/json", authorization: "Bearer " + apiKey }
-      : { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" };
-    const body = provider === "wekoya"
-      ? {
-          model,
-          max_tokens: boundedTokens,
-          messages: [{ role: "system", content: SYSTEM_PROMPT }, ...conversation],
-          stream: false
-        }
-      : {
-          model,
-          max_tokens: boundedTokens,
-          system: SYSTEM_PROMPT,
-          messages: conversation,
-          stream: false
-        };
+    const requestUrl = base + "/chat/completions";
+    const headers = { "content-type": "application/json", authorization: "Bearer " + apiKey };
+    const body = {
+      model,
+      max_tokens: boundedTokens,
+      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...conversation],
+      stream: false
+    };
 
     let response;
     try {
@@ -166,28 +146,15 @@ export function createModelProviderBroker({
     try { payload = await response.json(); }
     catch { throw new Error("Worker provider returned invalid JSON."); }
 
-    if (provider === "wekoya") {
-      const text = payload?.choices?.[0]?.message?.content;
-      if (typeof text !== "string" || text.length > 24000) {
-        throw new Error("Worker provider returned an invalid chat completion response.");
-      }
-      inspectUntrusted(text, "response");
-      return {
-        content: [{ type: "text", text }],
-        stop_reason: typeof payload.choices[0].finish_reason === "string" ? payload.choices[0].finish_reason : null
-      };
+    const text = payload?.choices?.[0]?.message?.content;
+    if (typeof text !== "string" || text.length > 24000) {
+      throw new Error("Worker provider returned an invalid chat completion response.");
     }
-
-    if (!payload || !Array.isArray(payload.content) || payload.content.length > 32) {
-      throw new Error("Worker provider returned an invalid Messages API response.");
-    }
-    inspectUntrusted(payload.content, "response");
-    for (const block of payload.content) {
-      if (!block || block.type !== "text" || typeof block.text !== "string" || block.text.length > 24000) {
-        throw new Error("Worker provider response contains an unsupported content block.");
-      }
-    }
-    return { content: payload.content, stop_reason: typeof payload.stop_reason === "string" ? payload.stop_reason : null };
+    inspectUntrusted(text, "response");
+    return {
+      content: [{ type: "text", text }],
+      stop_reason: typeof payload.choices[0].finish_reason === "string" ? payload.choices[0].finish_reason : null
+    };
   };
 }
 

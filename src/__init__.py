@@ -1,1 +1,0 @@
-"""Claude Code Knowledge Hub provider prototype."""

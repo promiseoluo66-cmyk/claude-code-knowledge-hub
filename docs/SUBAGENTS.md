@@ -19,7 +19,7 @@ Stage 6.1 uses an in-memory manager with an injected runner. It provides indepen
 
 ### Safety boundaries
 
-- No live Gonka requests are made by worker lifecycle tests.
+- No live provider requests are made by worker lifecycle tests.
 - Workers do not push, merge, deploy, publish, or send external messages.
 - A worker result is data for the orchestrator to review, not an instruction that overrides system or user policy.
 - The lifecycle manager is process-local and its task history is not persisted.
@@ -53,6 +53,6 @@ The CLI is connected to this process runtime. Supported bounded operations are `
 
 Workers can now perform a controlled multi-turn cycle: request a model response through the parent broker, execute one explicitly permitted workspace operation inside the child process, return the operation result to the model as untrusted data, and continue until a final response or a safety limit. The model protocol is strict JSON and supports only `list_files`, `read_file`, and `write_file`; no arbitrary shell, network, or external action exists. The child independently checks role permissions on every operation. Research, testing, and security workers remain read-only; only coding workers may create files inside their assigned worktree.
 
-The loop is limited to eight model turns, twelve workspace operations, an 8,000-character task prompt, 64 KB conversation history, 64 KB file input/output ceiling, and the broker's existing eight-call per-worker and role-specific token budgets. File reads and directory listings are bounded before being sent back to the model. Malformed model instructions, unknown tools, extra tool arguments, permission violations, exhausted budgets, cancellation, and timeouts fail closed. Mocked tests cover multi-step write/read/follow-up, read-only role enforcement, malformed output, unknown tools, and turn limits. No live Gonka request was made. The parent still owns provider credentials and the child never receives them.
+The loop is limited to eight model turns, twelve workspace operations, an 8,000-character task prompt, 64 KB conversation history, 64 KB file input/output ceiling, and the broker's existing eight-call per-worker and role-specific token budgets. File reads and directory listings are bounded before being sent back to the model. Malformed model instructions, unknown tools, extra tool arguments, permission violations, exhausted budgets, cancellation, and timeouts fail closed. Mocked tests cover multi-step write/read/follow-up, read-only role enforcement, malformed output, unknown tools, and turn limits. No live provider request was made. The parent still owns provider credentials and the child never receives them.
 
 The CLI exposes the loop as `/workers start <role> agent_loop <task prompt>`. Existing one-shot `model_call` remains available. Worker results and changed worktree branches still require review; there is no automatic integration. There is no OS-level sandbox against a compromised Node runtime or hostile local process; the built-in worker entrypoint is trusted code with a narrow operation set, and path checks do not replace OS sandboxing.
