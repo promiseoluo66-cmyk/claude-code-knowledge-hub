@@ -9,13 +9,14 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] Document architecture, provenance and the assembly decision.
 
 ## Stage 1 — Provider connection: implementations complete; live verification pending
-- [x] Environment-based GonkaRouter configuration and default DeepSeek model.
-- [x] Anthropic-compatible Messages API client and mocked provider tests.
-- [x] Direct DeepSeek Chat Completions adapter in the parent worker broker, with provider selection and mocked request/response/security tests.
-- [x] Document secure key handling and provide a configuration example.
-- [ ] Confirm the exact model ID with the user's router account.
-- [ ] Confirm the direct DeepSeek account's available quota/pricing and exact model access before any live request.
-- [ ] Run one explicitly approved, non-sensitive live prompt. No live DeepSeek or Gonka request has been made.
+- [x] Preserve the existing GonkaRouter Anthropic Messages API client as an optional alternative.
+- [x] Integrate Wekoya Bridge's OpenAI-compatible Chat Completions API in the parent worker broker.
+- [x] Use parent-only `WEKOYA_API_KEY`, configurable Bridge base URL, and the documented `deepseek-v4-flash` model ID.
+- [x] Add mocked request/response, bearer-authentication, malformed-response, timeout-cap, and credential-isolation tests.
+- [x] Document secure key handling and provide a Wekoya configuration example.
+- [ ] Add the user's Wekoya key to a trusted parent secret store (never to source code or child processes).
+- [ ] Confirm key-specific model permissions and balance before any live request.
+- [ ] Run one explicitly approved, non-sensitive live prompt. No live Wekoya or Gonka request has been made.
 
 ## Stage 2 — Agent core: implemented
 - [x] Multi-turn orchestration with a bounded turn count.
@@ -82,7 +83,7 @@ Status is tracked against the independent runtime in `runtime/`, not against the
 - [x] 6.6.5 Expose one-shot `model_call` through the worker CLI and cover the broker/IPC boundary with mocked tests.
 - [x] 6.6.6 Bounded autonomous worker loop: multi-turn model reasoning, child-side role-checked list/read/write tools, untrusted tool-result feedback, strict JSON protocol, eight-turn/twelve-tool limits, cancellation/timeout handling, and mocked adversarial tests; no live provider request.
 
-Stage 6.3 added main-agent delegation. Stage 6.5 connects the CLI and delegation adapter to bounded child-process workers with isolated Git worktrees. Stage 6.6 adds a parent-side provider broker and a bounded multi-turn model/tool-use loop without exposing credentials to workers. The loop remains restricted to the built-in workspace tools and requires review before integration. See `docs/SUBAGENTS.md`.
+Stage 6.3 added main-agent delegation. Stage 6.5 connects the CLI and delegation adapter to bounded child-process workers with isolated Git worktrees. Stage 6.6 adds a parent-side provider broker and a bounded multi-turn model/tool-use loop without exposing credentials to workers. The loop remains restricted to the built-in workspace tools and requires review before integration. See `docs/SUBAGENTS.md`. Wekoya Bridge is the default provider backend; GonkaRouter remains optional.
 
 ## Stage 5 — Usability and packaging: complete
 - [x] Interactive and one-shot CLI.
