@@ -89,7 +89,7 @@ export function createModelProviderBroker({
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
     throw new Error("Worker provider base URL must be a clean HTTPS URL.");
   }
-  if (provider === "wekoya" && endpoint.pathname.replace(/\\/+$/, "") !== "/v1") {
+  if (provider === "wekoya" && endpoint.pathname.replace(/\/+$/, "") !== "/v1") {
     throw new Error("Wekoya base URL must end in /v1.");
   }
   if (typeof model !== "string" || !model.trim() || model.length > 200) {
