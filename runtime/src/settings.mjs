@@ -5,8 +5,8 @@ import crypto from "node:crypto";
 const MAX_SETTINGS_BYTES = 64 * 1024;
 const DEFAULTS = Object.freeze({
   schemaVersion: 1,
-  model: "deepseek-ai/DeepSeek-V4-Flash-0731",
-  baseUrl: "https://api.gonkarouter.io",
+  model: "deepseek-v4-flash",
+  baseUrl: "https://wekoya-api.wekoya.tech/v1",
   contextBudget: 48000,
   maxTokens: 4096,
   requestTimeoutMs: 60000,
@@ -39,7 +39,7 @@ export function normalizeSettings(input = {}) {
   let parsed;
   try { parsed = new URL(rawBaseUrl); }
   catch { throw new Error("Invalid settings URL."); }
-  if (parsed.protocol !== "https:") throw new Error("Settings baseUrl must use HTTPS.");
+  if (parsed.protocol !== "https:" || parsed.hostname !== "wekoya-api.wekoya.tech" || parsed.pathname.replace(/\\/+$/, "") !== "/v1") throw new Error("Settings baseUrl must use the official Wekoya HTTPS /v1 endpoint.");
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new Error("Invalid settings URL: credentials, query strings, and fragments are not allowed.");
   }
@@ -160,8 +160,8 @@ export async function importSettings(filePath) {
 export function applySettingsToEnvironment(settings, environment = process.env) {
   const safe = normalizeSettings(settings);
   const values = {
-    ANTHROPIC_MODEL: safe.model,
-    ANTHROPIC_BASE_URL: safe.baseUrl,
+    WEKOYA_MODEL: safe.model,
+    WEKOYA_BASE_URL: safe.baseUrl,
     AGENT_CONTEXT_BUDGET: String(safe.contextBudget),
     AGENT_MAX_TOKENS: String(safe.maxTokens),
     AGENT_REQUEST_TIMEOUT_MS: String(safe.requestTimeoutMs),
@@ -175,8 +175,8 @@ export function applySettingsToEnvironment(settings, environment = process.env) 
 
 export function settingsFromEnvironment(environment = process.env) {
   return normalizeSettings({
-    model: environment.ANTHROPIC_MODEL,
-    baseUrl: environment.ANTHROPIC_BASE_URL,
+    model: environment.WEKOYA_MODEL,
+    baseUrl: environment.WEKOYA_BASE_URL,
     contextBudget: environment.AGENT_CONTEXT_BUDGET === undefined ? undefined : Number(environment.AGENT_CONTEXT_BUDGET),
     maxTokens: environment.AGENT_MAX_TOKENS === undefined ? undefined : Number(environment.AGENT_MAX_TOKENS),
     requestTimeoutMs: environment.AGENT_REQUEST_TIMEOUT_MS === undefined ? undefined : Number(environment.AGENT_REQUEST_TIMEOUT_MS),
