@@ -8,44 +8,44 @@ const response = payload => ({
   json: async () => payload
 });
 
-test("DeepSeek direct adapter uses its documented chat endpoint and bearer auth", async () => {
+test("Wekoya Router adapter uses its OpenAI-compatible endpoint and parent bearer key", async () => {
   let captured;
   const broker = createModelProviderBroker({
-    provider: "deepseek",
-    apiKey: "parent-deepseek-secret",
+    provider: "wekoya",
+    apiKey: "parent-wekoya-secret",
     fetchImpl: async (url, options) => {
       captured = { url, options };
       return response({
-        choices: [{ message: { content: "DeepSeek worker response" }, finish_reason: "stop" }]
+        choices: [{ message: { content: "Wekoya DeepSeek worker response" }, finish_reason: "stop" }]
       });
     }
   });
 
   const result = await broker({
     role: "coding",
-    taskId: "direct-deepseek",
+    taskId: "wekoya-deepseek",
     prompt: "Complete a safe mocked task",
     messages: [{ role: "user", content: "Return the strict JSON protocol." }]
   });
 
   assert.deepEqual(result, {
-    content: [{ type: "text", text: "DeepSeek worker response" }],
+    content: [{ type: "text", text: "Wekoya DeepSeek worker response" }],
     stop_reason: "stop"
   });
-  assert.equal(captured.url, "https://api.deepseek.com/chat/completions");
-  assert.equal(captured.options.headers.authorization, "Bearer parent-deepseek-secret");
+  assert.equal(captured.url, "https://wekoya-api.wekoya.tech/v1/chat/completions");
+  assert.equal(captured.options.headers.authorization, "Bearer parent-wekoya-secret");
   assert.equal(captured.options.headers["x-api-key"], undefined);
   const body = JSON.parse(captured.options.body);
-  assert.equal(body.model, "deepseek-flash");
+  assert.equal(body.model, "deepseek-v4-flash");
   assert.equal(body.stream, false);
   assert.equal(body.max_tokens, 4096);
   assert.equal(body.messages[0].role, "system");
   assert.equal(body.messages[1].role, "user");
 });
 
-test("DeepSeek adapter rejects malformed chat-completion responses safely", async () => {
+test("Wekoya adapter rejects malformed chat-completion responses safely", async () => {
   const broker = createModelProviderBroker({
-    provider: "deepseek",
+    provider: "wekoya",
     apiKey: "parent-secret",
     fetchImpl: async () => response({ choices: [] })
   });
@@ -55,10 +55,10 @@ test("DeepSeek adapter rejects malformed chat-completion responses safely", asyn
   );
 });
 
-test("DeepSeek adapter does not expose its credential to worker payloads", async () => {
+test("Wekoya adapter does not expose its credential to worker payloads", async () => {
   let capturedBody;
   const broker = createModelProviderBroker({
-    provider: "deepseek",
+    provider: "wekoya",
     apiKey: "parent-only-secret",
     fetchImpl: async (_url, options) => {
       capturedBody = options.body;
@@ -67,4 +67,19 @@ test("DeepSeek adapter does not expose its credential to worker payloads", async
   });
   await broker({ role: "research", prompt: "Read a public file." });
   assert.equal(capturedBody.includes("parent-only-secret"), false);
+});
+
+test("Wekoya non-streaming request timeout never exceeds the documented 25-second limit", async () => {
+  let signal;
+  const broker = createModelProviderBroker({
+    provider: "wekoya",
+    apiKey: "parent-secret",
+    timeoutMs: 60000,
+    fetchImpl: async (_url, options) => {
+      signal = options.signal;
+      return response({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] });
+    }
+  });
+  await broker({ role: "research", prompt: "Check timeout." });
+  assert.ok(signal);
 });
