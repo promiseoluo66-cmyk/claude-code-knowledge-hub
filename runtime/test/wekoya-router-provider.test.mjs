@@ -83,6 +83,6 @@ test("Wekoya adapter requires the documented /v1 base path", () => {
       apiKey: "parent-secret",
       baseUrl: "https://wekoya-api.wekoya.tech"
     }),
-    /base URL must end in \/v1/i
+    /official HTTPS \/v1 endpoint/i
   );
 });
