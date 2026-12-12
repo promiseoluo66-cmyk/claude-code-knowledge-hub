@@ -20,17 +20,19 @@ Status labels:
 **Exit check:** branch and provider decisions remain consistent across code, tests, and docs.
 
 ## Phase 1 — Reconcile and stabilise the runtime
-**Status: IN PROGRESS / REVIEW**
+**Status: DONE — 2026-12-12**
 
-1. Inspect every runtime module and map it to its tests and documentation.
-2. Identify unfinished paths, duplicated logic, TODOs, stubs, and mismatched docs.
-3. Verify setup from a clean environment using the documented Node.js 22+ instructions.
-4. Run syntax checks, the full test suite, and dependency/security audit.
-5. Fix failures with regression tests; do not weaken tests to make them pass.
-6. Confirm session recovery, cancellation, timeout handling, and safe failure messages.
-7. Update `docs/ROADMAP.md`, `README.md`, and this folder with evidence.
+1. [x] Inspect all 16 runtime source modules and map the runtime to its tests and docs.
+2. [x] Scan runtime source for TODO/FIXME/XXX/stub markers; none were found.
+3. [x] Verify clean hosted setup on Node.js 22.23.5 using `npm ci`.
+4. [x] Run syntax checks, the full test suite, and dependency/security audit.
+5. [x] Fix the command-approval display ambiguity with a regression test.
+6. [x] Review session recovery, cancellation, timeout handling, MCP cleanup, and safe failure paths through source and regression tests.
+7. [x] Reconcile `AGENTS.md` and `docs/ARCHITECTURE.md`; record the audit in `PROJECT/PHASE1_AUDIT.md`.
 
-**Exit gate:** clean setup works; all required checks pass; no known critical regression remains.
+**Verification evidence:** GitHub Actions run `49009658511` passed with 134 tests, 0 failures, 0 skipped. Run `49009658468` passed clean dependency installation, dependency-tree verification, and production dependency audit (0 vulnerabilities). Syntax checks passed in both runs.
+
+**Exit gate:** PASSED. Phase 1 is complete. Known residual risks and unapproved live-provider/public-metadata actions are documented in the audit.
 
 ## Phase 2 — Finish core coding-agent behaviour
 **Status: IMPLEMENTED; ACCEPTANCE TESTING REMAINS**
