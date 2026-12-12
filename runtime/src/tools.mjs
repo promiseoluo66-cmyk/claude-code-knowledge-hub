@@ -291,7 +291,14 @@ export async function executeTool(name, input, context = {}) {
     // Enforce the denylist before consulting any approval callback. A caller-provided
     // callback is an approval mechanism, not permission to override hard safety blocks.
     if (isDangerousCommand(commandLine)) throw new Error("Command blocked by the safety policy.");
-    const approval = await requestApproval(commandLine, context.approve);
+    // Display the exact argv structure. Joining arguments with spaces can make a
+    // single argument look like several different arguments in the approval prompt.
+    const approvalRequest = [
+      "EXECUTE COMMAND",
+      "Executable: " + JSON.stringify(input.command),
+      "Arguments: " + JSON.stringify(input.args)
+    ].join("\n");
+    const approval = await requestApproval(approvalRequest, context.approve);
     if (!approval.approved) return approval;
     const result = await execFileAsync(input.command, input.args, { cwd: ROOT, timeout: 120000, maxBuffer: 2 * 1024 * 1024, windowsHide: true });
     return { stdout: result.stdout, stderr: result.stderr, exitCode: 0 };
