@@ -65,8 +65,6 @@ The GitHub repository metadata still describes the project as having a “Gonka 
 
 ## Phase 1 disposition
 
-<badge>Not applicable</badge>
-
 **Status: DONE — Phase 1 exit gate passed on 2026-12-12.**
 
 Evidence on the final Phase 1 code commit `f1b217131c1bc590a318814bd556977bc04f90de` and final regression-test commit `511eaa6742bf563be7439a880858fcc1bdbe6083`:
