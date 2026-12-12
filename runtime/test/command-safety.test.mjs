@@ -61,3 +61,23 @@ test("hard command denylist does not block harmless inspection commands", () => 
     assert.equal(isDangerousCommand(command), false, command);
   }
 });
+
+test("run_command approval shows executable and arguments without losing argument boundaries", async () => {
+  let approvalRequest;
+  const result = await executeTool("run_command", {
+    command: "node",
+    args: ["--eval", "console.log('hello world')"]
+  }, {
+    approve: async operation => {
+      approvalRequest = operation;
+      return { approved: false, reason: "denied in test" };
+    }
+  });
+
+  assert.equal(result.approved, false);
+  assert.equal(result.reason, "denied in test");
+  assert.equal(
+    approvalRequest,
+    'EXECUTE COMMAND\\nExecutable: "node"\\nArguments: ["--eval","console.log(\\'hello world\\')"]'
+  );
+});
