@@ -85,3 +85,22 @@ test("run_command approval shows executable and arguments without losing argumen
     ].join("\n")
   );
 });
+
+test("native tools reject missing, mistyped, and unexpected arguments before execution", async () => {
+  await assert.rejects(
+    executeTool("read_file", {}),
+    /missing required field "path"/i
+  );
+  await assert.rejects(
+    executeTool("list_files", { path: 42 }),
+    /field "path" must be string/i
+  );
+  await assert.rejects(
+    executeTool("run_command", { command: "node", args: ["--version", 7] }),
+    /field "args" must be array/i
+  );
+  await assert.rejects(
+    executeTool("git_status", { command: "git push" }),
+    /unknown field.*command/i
+  );
+});
