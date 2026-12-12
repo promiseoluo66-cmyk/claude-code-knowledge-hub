@@ -172,6 +172,34 @@ export const toolDefinitions = [
   { name: "read_skill", description: "Read a project skill by its directory name from .agent/skills.", input_schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } }
 ];
 
+function validateToolInput(name, input) {
+  const definition = toolDefinitions.find(tool => tool.name === name);
+  if (!definition) throw new Error(`Unknown tool: ${name}`);
+  const schema = definition.input_schema;
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error(`Invalid arguments for ${name}: expected an object.`);
+  }
+  const properties = schema.properties || {};
+  const unknown = Object.keys(input).filter(key => !Object.hasOwn(properties, key));
+  if (unknown.length) throw new Error(`Invalid arguments for ${name}: unknown field(s): ${unknown.join(", ")}.`);
+  for (const key of schema.required || []) {
+    if (!Object.hasOwn(input, key)) throw new Error(`Invalid arguments for ${name}: missing required field "${key}".`);
+  }
+  for (const [key, value] of Object.entries(input)) {
+    const rule = properties[key];
+    const valid = rule.type === "string" ? typeof value === "string"
+      : rule.type === "boolean" ? typeof value === "boolean"
+      : rule.type === "integer" ? Number.isInteger(value)
+      : rule.type === "number" ? typeof value === "number" && Number.isFinite(value)
+      : rule.type === "array" ? Array.isArray(value) && (!rule.items || value.every(item =>
+        rule.items.type === "string" ? typeof item === "string" :
+        rule.items.type === "integer" ? Number.isInteger(item) : true))
+      : rule.type === "object" ? value !== null && typeof value === "object" && !Array.isArray(value)
+      : true;
+    if (!valid) throw new Error(`Invalid arguments for ${name}: field "${key}" must be ${rule.type}.`);
+  }
+}
+
 async function requestApproval(command, approvalCallback) {
   if (isDangerousCommand(command)) return { approved: false, reason: "Blocked by the safety policy." };
   if (typeof approvalCallback === "function") return approvalCallback(command);
@@ -179,6 +207,7 @@ async function requestApproval(command, approvalCallback) {
 }
 
 export async function executeTool(name, input, context = {}) {
+  validateToolInput(name, input);
   if (name === "list_files") {
     const target = await safePath(input.path || ".");
     const entries = await fs.readdir(target, { withFileTypes: true });
