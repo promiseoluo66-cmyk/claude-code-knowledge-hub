@@ -21,7 +21,7 @@
 
 **Impact:** Future contributors or agents may follow conflicting scope instructions and either avoid necessary work or expand permissions without a clearly agreed boundary.
 
-**Required resolution:** Update the project instructions to describe the implemented runtime accurately while retaining the rule that no new privilege or autonomous capability is added without a reviewed safety design and tests.
+**Resolution recorded:** Updated `AGENTS.md` in commit `23f70b3eccc44e26a21d7b9f24dda0fcf8c251cf`. It now identifies Phase 1 as a runtime audit, describes the existing capabilities, and preserves the restriction against expanding privileges without a reviewed safety design and tests.
 
 ### 2. Sandbox wording must be precise
 
@@ -29,7 +29,7 @@
 
 **Impact:** The architecture diagram can give readers a stronger security guarantee than the implementation provides.
 
-**Required resolution:** Replace ambiguous sandbox wording with an accurate description of workspace/path restrictions and application-level permission checks. Clearly state that the current runtime does not provide OS-level process isolation.
+**Resolution recorded:** Updated `docs/ARCHITECTURE.md` in commit `0a40968ac0c4cf04ff2205f7e2c75aceb1359b8d`. The lifecycle now describes application-level controls and explicitly states that the runtime does not provide an OS-level sandbox.
 
 ### 3. Command approval display needs a focused security review
 
@@ -65,6 +65,6 @@ The GitHub repository metadata still describes the project as having a “Gonka 
 
 ## Phase 1 disposition
 
-**Status: IN PROGRESS — first-pass audit recorded.**
+**Status: IN PROGRESS — first-pass audit recorded; two documentation inconsistencies corrected.**
 
 Do not mark Phase 1 complete yet. Resolve the instruction and architecture-documentation inconsistencies, complete the command-approval review, and finish the remaining source/test review. Do not make a live provider request, change public repository metadata, deploy, publish, merge, or activate billing without explicit owner approval.
