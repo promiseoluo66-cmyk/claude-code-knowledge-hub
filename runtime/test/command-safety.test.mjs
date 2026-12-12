@@ -78,6 +78,10 @@ test("run_command approval shows executable and arguments without losing argumen
   assert.equal(result.reason, "denied in test");
   assert.equal(
     approvalRequest,
-    'EXECUTE COMMAND\\nExecutable: "node"\\nArguments: ["--eval","console.log(\\'hello world\\')"]'
+    [
+      "EXECUTE COMMAND",
+      'Executable: "node"',
+      "Arguments: " + JSON.stringify(["--eval", "console.log('hello world')"])
+    ].join("\\n")
   );
 });
