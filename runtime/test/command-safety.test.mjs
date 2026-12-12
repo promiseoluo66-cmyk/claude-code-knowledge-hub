@@ -82,6 +82,6 @@ test("run_command approval shows executable and arguments without losing argumen
       "EXECUTE COMMAND",
       'Executable: "node"',
       "Arguments: " + JSON.stringify(["--eval", "console.log('hello world')"])
-    ].join("\\n")
+    ].join("\n")
   );
 });
