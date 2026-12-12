@@ -3,7 +3,7 @@
 **Repository:** `promiseoluo66-cmyk/claude-code-knowledge-hub`  
 **Branch:** `assembly/phase-1-integration`  
 **Audited commit:** `4d9eb8da0c6079bceae77d44e73598c1eee091c4`  
-**Audit type:** Read-only first-pass review; no runtime source files were changed.
+**Audit type:** Source/test audit with one command-approval display fix and regression coverage.
 
 ## Verified repository state
 
@@ -37,7 +37,7 @@ In `runtime/src/tools.mjs`, the command shown for approval is constructed by joi
 
 **Impact:** The user may not see an unambiguous representation of the exact executable and arguments being approved.
 
-**Required resolution:** Add a regression test for arguments containing spaces and render the approval request in an unambiguous, escaped format. Keep the hard safety checks before the approval callback. This should be handled as a separate security-hardening task using test-first changes.
+**Resolution:** Added a regression test and changed the approval prompt to display the executable as JSON plus the exact JSON argument array. The hard denylist still runs before the approval callback, and execution still uses `execFile` with the original argument array. The test confirms that a value containing spaces remains one argument in the approval display. Verified in the passing 134-test CI run.
 
 ### 4. Public repository description is stale
 
@@ -65,6 +65,21 @@ The GitHub repository metadata still describes the project as having a “Gonka 
 
 ## Phase 1 disposition
 
-**Status: IN PROGRESS — first-pass audit recorded; two documentation inconsistencies corrected.**
+<badge>Not applicable</badge>
 
-Do not mark Phase 1 complete yet. Resolve the instruction and architecture-documentation inconsistencies, complete the command-approval review, and finish the remaining source/test review. Do not make a live provider request, change public repository metadata, deploy, publish, merge, or activate billing without explicit owner approval.
+**Status: DONE — Phase 1 exit gate passed on 2026-12-12.**
+
+Evidence on the final Phase 1 code commit `f1b217131c1bc590a318814bd556977bc04f90de` and final regression-test commit `511eaa6742bf563be7439a880858fcc1bdbe6083`:
+
+- Clean hosted setup: `npm ci` completed successfully on Node.js 22.23.5.
+- Syntax check: `npm run check` passed.
+- Full runtime test suite: **134 passed, 0 failed, 0 skipped** (GitHub Actions run `49009658511`).
+- Dependency installation and production dependency audit passed; npm reported **0 vulnerabilities** (run `49009658468`).
+- Dependency-tree verification passed.
+- The command-approval display regression test passed as part of the 134-test suite.
+- The full source-module scan found no TODO/FIXME/XXX/stub markers in the 16 runtime source modules reviewed.
+- Scope instructions and architecture docs were reconciled; the worker isolation limitation is explicit.
+
+**Known limitations carried forward, not hidden:** no OS-level sandbox; filesystem race resistance still needs dedicated hardening; no live Wekoya request or real project task has been approved/tested; the Android app and hosting are not built/selected. The stale public GitHub repository description still mentions the removed provider and has not been changed because public metadata changes require owner approval.
+
+Phase 1 is complete. Continue to Phase 2 acceptance testing and Phase 3 worker integration review in roadmap order. Do not make a live provider request, deploy, publish, merge, push, or activate billing without explicit owner approval.
